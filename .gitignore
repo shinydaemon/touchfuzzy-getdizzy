@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-characters/
+dist-web/
 android/app/build/
 *.jks
 *.keystore

@@ -1,0 +1,197 @@
+import type { RoomData } from './types';
+
+const a = (name: string) => `living_room/${name}`;
+
+export const livingRoom: RoomData = {
+  id: 'living_room',
+  width: 5200,
+  wallTile: { art: a('wall_tile'), width: 1040 },
+  decor: [
+    { art: a('rug'), at: [1650, 1030], pivot: [650, 106] },
+    { art: a('rug'), at: [3560, 1030], pivot: [650, 106] },
+    { art: a('sofa'), at: [1650, 955], pivot: [420, 398] },
+    { art: a('side_table'), at: [2370, 955], pivot: [210, 260] },
+    { art: a('tv_cabinet'), at: [3590, 955], pivot: [270, 214] },
+    { art: a('bookcase'), at: [4335, 955], pivot: [220, 562] },
+    { art: a('fish_stand'), at: [4650, 955], pivot: [130, 240] },
+  ],
+  start: { x: 1300, surface: 'floor' },
+  isaac: [2700, 985],
+  bed: 'bed',
+  surfaces: [
+    { id: 'floor', x1: 130, x2: 5070, y: 1030 },
+    { id: 'sill', x1: 560, x2: 1040, y: 598 },
+    { id: 'seat', x1: 1390, x2: 1910, y: 790 },
+    { id: 'sofaTop', x1: 1400, x2: 1900, y: 586 },
+    { id: 'table', x1: 2250, x2: 2490, y: 714 },
+    { id: 'pouffe', x1: -40, x2: 40, y: 896, rides: 'pouffe' },
+    { id: 'tvTop', x1: 3470, x2: 3710, y: 468 },
+  ],
+  objects: [
+    {
+      id: 'plant', at: [230, 960], layer: 'furniture', reaction: 'rustle', stand: { dx: 200 }, tap: [-190, -560, 380, 560],
+      parts: [
+        { name: 'leaves', art: a('plant_leaves'), at: [0, -120], pivot: [200, 470] },
+        { name: 'pot', art: a('plant_pot'), at: [0, 0], pivot: [110, 178] },
+      ],
+    },
+    {
+      id: 'window', at: [800, 600], layer: 'wall', reaction: 'birdTease', stand: { dx: -150, surface: 'sill', face: 1 }, tap: [-240, -480, 480, 470],
+      parts: [
+        { name: 'glass', art: a('window'), at: [0, 0], pivot: [320, 524] },
+        { name: 'bird', art: a('bird'), at: [130, -112], pivot: [55, 80] },
+        { name: 'wing', art: a('bird_wing'), at: [130, -146], pivot: [48, 12] },
+        { name: 'bars', art: a('window_bars'), at: [0, 0], pivot: [320, 524] },
+        { name: 'rail', art: a('curtain_rail'), at: [0, -530], pivot: [430, 22] },
+      ],
+    },
+    {
+      id: 'curtainLeft', at: [450, 74], layer: 'furniture', reaction: 'climb', stand: { dx: 30, face: 1 }, tap: [-90, 0, 180, 850],
+      parts: [{ name: 'cloth', art: a('curtain'), at: [0, 0], pivot: [90, 10] }],
+    },
+    {
+      id: 'curtainRight', at: [1150, 74], layer: 'furniture', reaction: 'climb', args: { swing: true }, stand: { dx: 30, face: 1 }, tap: [-90, 0, 180, 850],
+      parts: [{ name: 'cloth', art: a('curtain'), at: [0, 0], pivot: [90, 10] }],
+    },
+    {
+      id: 'yarn', at: [800, 985], layer: 'things', reaction: 'yarnRoll', args: { reach: 420 }, stand: { dx: -170 }, tap: [-140, -210, 280, 220],
+      parts: [
+        { name: 'ball', art: a('yarn_ball'), at: [0, -140], pivot: [55, 55] },
+        { name: 'basket', art: a('yarn_basket'), at: [0, 0], pivot: [130, 198] },
+      ],
+    },
+    {
+      id: 'picture', at: [1650, 180], layer: 'wall', reaction: 'pictureTilt', stand: { dx: -190, surface: 'sofaTop', face: 1 }, tap: [-150, -10, 300, 260],
+      parts: [{ name: 'frame', art: a('picture'), at: [0, 0], pivot: [150, 8] }],
+    },
+    {
+      id: 'cushionLeft', at: [1450, 775], layer: 'things', reaction: 'boing', stand: { dx: 130, surface: 'seat' }, tap: [-95, -160, 190, 180],
+      parts: [{ name: 'cushion', art: a('cushion_mustard'), at: [0, 0], pivot: [95, 146] }],
+    },
+    {
+      id: 'blanket', at: [1645, 800], layer: 'things', reaction: 'tunnel', stand: { dx: -160, surface: 'seat', face: 1 }, tap: [-100, -110, 200, 240],
+      parts: [
+        { name: 'flat', art: a('blanket'), at: [0, 0], pivot: [160, 60] },
+        { name: 'lump', art: a('blanket_lump'), at: [0, 0], pivot: [140, 158], hidden: true },
+      ],
+    },
+    {
+      id: 'cushionRight', at: [1850, 775], layer: 'things', reaction: 'feathers', stand: { dx: 0, surface: 'seat', face: -1 }, tap: [-95, -160, 190, 180],
+      parts: [{ name: 'cushion', art: a('cushion_pink'), at: [0, 0], pivot: [95, 146] }],
+    },
+    {
+      id: 'lamp', at: [2130, 955], layer: 'furniture', reaction: 'lampToggle', stand: { dx: -130 }, tap: [-120, -690, 240, 690],
+      parts: [
+        { name: 'glow', art: a('lamp_glow'), at: [0, -560], pivot: [400, 400], hidden: true },
+        { name: 'stand', art: a('lamp_stand'), at: [0, 0], pivot: [90, 546] },
+        { name: 'cord', art: a('lamp_cord'), at: [-62, -510], pivot: [20, 6] },
+        { name: 'shade', art: a('lamp_shade'), at: [0, -660], pivot: [130, 20] },
+      ],
+    },
+    {
+      id: 'vase', at: [2480, 706], layer: 'things', reaction: 'vaseFall', args: { floor: 1010 }, stand: { dx: -190, surface: 'table', face: 1 }, tap: [-150, -300, 240, 300],
+      parts: [
+        { name: 'flowers', art: a('flowers'), at: [0, -120], pivot: [100, 176] },
+        { name: 'vase', art: a('vase'), at: [0, 0], pivot: [60, 160] },
+      ],
+    },
+    {
+      id: 'clock', at: [2985, 330], layer: 'wall', reaction: 'cuckoo', args: { leap: 300 }, stand: { dx: -30, face: 1 }, tap: [-125, -160, 250, 440],
+      parts: [
+        { name: 'pendulum', art: a('clock_pendulum'), at: [0, 110], pivot: [30, 6] },
+        { name: 'case', art: a('clock'), at: [0, 0], pivot: [120, 150] },
+        { name: 'cuckoo', art: a('cuckoo'), at: [0, -42], pivot: [6, 44], hidden: true },
+        { name: 'door', art: a('clock_door'), at: [-29, -42], pivot: [5, 37] },
+      ],
+    },
+    {
+      id: 'pouffe', at: [3215, 1010], layer: 'things', reaction: 'pouffeBounce', stand: { dx: 0, surface: 'pouffe' }, tap: [-130, -160, 260, 190],
+      parts: [{ name: 'pouffe', art: a('pouffe'), at: [0, 0], pivot: [130, 150] }],
+    },
+    {
+      id: 'tv', at: [3590, 756], layer: 'furniture', reaction: 'tvFish', stand: { dx: -200, face: 1 }, tap: [-210, -300, 420, 300],
+      parts: [
+        { name: 'set', art: a('tv'), at: [0, 0], pivot: [210, 318] },
+        { name: 'sea', art: a('tv_sea'), at: [0, -166], pivot: [180, 119], hidden: true },
+        { name: 'fish', art: a('tv_fish'), at: [0, -166], pivot: [60, 40], hidden: true },
+      ],
+    },
+    {
+      id: 'box', at: [3985, 1015], layer: 'things', reaction: 'boxSit', stand: { dx: 0, face: 1 }, tap: [-165, -250, 330, 270],
+      parts: [
+        { name: 'back', art: a('box_back'), at: [0, -110], pivot: [170, 88] },
+        { name: 'front', art: a('box_front'), at: [0, 0], pivot: [150, 166], front: true },
+      ],
+    },
+    {
+      id: 'books', at: [4335, 731], layer: 'things', reaction: 'booksDomino', args: { floor: 1000 }, stand: { dx: -150, face: 1 }, tap: [-215, -330, 430, 335],
+      parts: [
+        { name: 'b1', art: a('book_1'), at: [-130, 0], pivot: [46, 142] },
+        { name: 'b2', art: a('book_2'), at: [-86, 0], pivot: [40, 126] },
+        { name: 'b3', art: a('book_3'), at: [-32, 0], pivot: [52, 150] },
+        { name: 'b4', art: a('book_4'), at: [10, 0], pivot: [42, 118] },
+        { name: 'b5', art: a('book_5'), at: [58, 0], pivot: [48, 136] },
+      ],
+    },
+    {
+      id: 'cupboard', at: [4335, 938], layer: 'things', reaction: 'cupboardStuck', stand: { dx: -230, face: 1 }, tap: [-215, -190, 430, 200],
+      parts: [
+        { name: 'left', art: a('cupboard_door'), at: [-186, -88], pivot: [8, 100] },
+        { name: 'right', art: a('cupboard_door'), at: [186, -88], pivot: [8, 100], flip: true },
+      ],
+    },
+    {
+      id: 'fishbowl', at: [4650, 730], layer: 'things', reaction: 'fishSplash', stand: { dx: -150, face: 1 }, tap: [-110, -200, 220, 330],
+      parts: [
+        { name: 'back', art: a('fishbowl_back'), at: [0, 0], pivot: [110, 188] },
+        { name: 'fish', art: a('goldfish'), at: [-10, -74], pivot: [45, 30] },
+        { name: 'glass', art: a('fishbowl_front'), at: [0, 0], pivot: [110, 188] },
+      ],
+    },
+    {
+      id: 'bed', at: [4930, 1035], layer: 'things', reaction: 'nap', stand: { dx: 0, face: -1 }, tap: [-250, -180, 500, 240],
+      parts: [
+        { name: 'back', art: a('bed_back'), at: [0, 0], pivot: [260, 150] },
+        { name: 'front', art: a('bed_front'), at: [0, 0], pivot: [260, 56], front: true },
+      ],
+    },
+  ],
+  toys: ['mouse', 'fish', 'bell_ball', 'feather', 'spring'],
+  hiding: [
+    // one tap
+    [
+      { object: 'plant', toyAt: [0, -260], steps: [{ object: 'plant' }] },
+      { object: 'yarn', toyAt: [0, -140], steps: [{ object: 'yarn' }] },
+    ],
+    [
+      { object: 'vase', toyAt: [0, -150], steps: [{ object: 'vase' }] },
+      { object: 'books', toyAt: [30, -80], steps: [{ object: 'books' }] },
+      { object: 'fishbowl', toyAt: [0, -170], steps: [{ object: 'fishbowl' }] },
+    ],
+    // two taps, with the toy peeking out after the first
+    [
+      { object: 'cushionLeft', toyAt: [0, -60], steps: [{ object: 'cushionLeft' }, { object: 'cushionLeft' }], peek: { after: 1, at: [70, -110], turn: 20 } },
+      { object: 'box', toyAt: [0, -160], steps: [{ object: 'box' }, { object: 'box' }], peek: { after: 1, at: [96, -200], turn: 14 } },
+      { object: 'blanket', toyAt: [0, -60], steps: [{ object: 'blanket' }, { object: 'blanket' }], peek: { after: 1, at: [70, -84], turn: 16 } },
+    ],
+    // three steps: the clock is too high until the pouffe is underneath it
+    [
+      {
+        object: 'clock', toyAt: [0, -42], tooSoon: 'jumpMiss',
+        steps: [
+          { object: 'pouffe', reaction: 'pushTo', args: { x: 2985 }, stand: { dx: 170, face: -1 } },
+          { object: 'clock', args: { leap: 90 }, stand: { dx: -10, surface: 'pouffe', face: 1 } },
+          { object: 'clock', args: { leap: 90 }, stand: { dx: -10, surface: 'pouffe', face: 1 } },
+        ],
+        peek: { after: 2, at: [44, -62], turn: 12 },
+      },
+    ],
+    // Isaac's job. STAGE 2 STAND-IN: until he can help, a second try opens the doors.
+    [
+      {
+        object: 'cupboard', toyAt: [0, -80], isaac: true,
+        steps: [{ object: 'cupboard' }, { object: 'cupboard', reaction: 'cupboardOpen' }],
+      },
+    ],
+  ],
+};

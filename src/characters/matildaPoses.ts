@@ -53,6 +53,8 @@ export const WALK_CYCLE = 0.66;
 export const WALK_STRIDE = 66;
 /** Art units per second that keep her paws from sliding. */
 export const WALK_SPEED = WALK_STRIDE / (WALK_CYCLE * 0.6);
+const RUN_CYCLE = 0.42;
+export const RUN_SPEED = 104 / (RUN_CYCLE * 0.6) * 1.25;
 export const HOP = { crouch: 0.26, air: 0.5, land: 0.34, height: 170 };
 
 export const matildaAnimations = {
@@ -161,6 +163,74 @@ export const matildaAnimations = {
       p.bodySY = 1 + breath * 0.028; p.bodySX = 1 - breath * 0.006;
       p.headY = breath * -2.4; p.headRot = 12 * DEG + breath * 0.8 * DEG;
       p.earL = pulse(t, 5, 5.08, 5.12, 5.26) * -18 * DEG - 6 * DEG; p.earR = 8 * DEG;
+    },
+  },
+  run: {
+    duration: RUN_CYCLE, loop: true,
+    sample(t, p) {
+      const c = t / RUN_CYCLE, w = Math.sin(c * Math.PI * 2);
+      const back = (o: number) => step(c + o, 104, 34), front = (o: number) => step(c + 0.5 + o, 108, 38);
+      const nb = back(0), fb = back(0.1), nf = front(0), ff = front(0.1);
+      p.nbX = nb.x; p.nbY = nb.y; p.fbX = fb.x; p.fbY = fb.y; p.nfX = nf.x; p.nfY = Math.max(-33, nf.y); p.ffX = ff.x; p.ffY = ff.y;
+      p.bodyY = 14 - Math.abs(w) * 12; p.bodyRot = w * 7 * DEG; p.bodySX = 1.03 + w * 0.03;
+      p.headX = 10; p.headY = 8 - w * 5; p.headRot = -w * 4 * DEG; p.lookX = 6; p.pupil = 1.2;
+      p.earL = -12 * DEG; p.earR = -8 * DEG;
+      p.tailAng = -172 * DEG; p.tailCurl = 40 * DEG; p.tailWave = 0.3; p.tailSpeed = 11;
+    },
+  },
+  swat: {
+    duration: 0.66, loop: false,
+    sample(t, p) {
+      const up = pulse(t, 0, 0.14, 0.46, 0.64), hit = pulse(t, 0.18, 0.28, 0.3, 0.44);
+      p.nfX = up * 126 + hit * 26; p.nfY = up * -176 + hit * 84;
+      p.bodyRot = up * -6 * DEG; p.headRot = up * 3 * DEG; p.headX = up * 4;
+      p.lookX = 7; p.lookY = -1; p.pupil = 1 + up * 0.5; p.tailWave = 0.45; p.tailSpeed = 9;
+    },
+  },
+  climb: {
+    // Played with her whole body turned to face up the curtain, so the head is turned back level.
+    duration: 0.5, loop: true,
+    sample(t, p) {
+      const c = t / 0.5;
+      const a = step(c, 60, 16), b = step(c + 0.5, 60, 16);
+      p.nfX = 26 + a.x; p.nfY = Math.max(-33, a.y); p.ffX = b.x; p.ffY = b.y; p.nbX = b.x; p.nbY = b.y; p.fbX = a.x; p.fbY = a.y;
+      p.bodyY = 16; p.headRot = 66 * DEG; p.headX = 16; p.headY = 26; p.pupil = 1.4; p.lookY = -5;
+      p.tailAng = 176 * DEG; p.tailCurl = 30 * DEG; p.tailSpeed = 8;
+    },
+  },
+  cheer: {
+    duration: 1.3, loop: false,
+    sample(t, p) {
+      const k = (t / 0.42) % 1, on = t < 1.26 ? 1 : 0;
+      p.lift = -4 * 58 * k * (1 - k) * on;
+      p.bodySY = 1 + Math.sin(k * Math.PI) * 0.05 * on; p.eyes = 'happy'; p.mouth = 'open';
+      p.headRot = Math.sin(t * 10) * 6 * DEG;
+      p.nfY = p.ffY = p.lift * 0.2; p.nbY = p.fbY = p.lift * 0.12;
+      p.tailAng = -118 * DEG; p.tailCurl = 40 * DEG; p.tailWave = 0.5; p.tailSpeed = 14;
+    },
+  },
+  shake: {
+    duration: 0.9, loop: false,
+    sample(t, p) {
+      const on = pulse(t, 0, 0.1, 0.65, 0.88), w = Math.sin(t * 46) * on;
+      p.eyes = on > 0.4 ? 'closed' : 'open'; p.headRot = w * 11 * DEG; p.shiftX = w * 4; p.bodyRot = w * 1.6 * DEG;
+      p.earL = w * 24 * DEG; p.earR = w * 24 * DEG; p.mouth = 'worried'; p.tailSpeed = 22; p.tailWave = 0.4;
+    },
+  },
+  chatter: {
+    duration: 1.2, loop: true,
+    sample(t, p) {
+      p.body = 'sit'; p.mouth = Math.sin(t * 38) > 0 && t % 0.6 < 0.4 ? 'open' : 'smile';
+      p.pupil = 1.5; p.headX = 6; p.headY = Math.sin(t * 38) * 1.2;
+      p.tailAng = -176 * DEG; p.tailCurl = 105 * DEG; p.tailWave = 0.5; p.tailSpeed = 10;
+    },
+  },
+  stare: {
+    // Butter wouldn't melt: sits very still and looks straight at you.
+    duration: 3, loop: true,
+    sample(t, p) {
+      p.body = 'sit'; p.headRot = -8 * DEG * pulse(t, 0.3, 0.6, 2.4, 2.8); p.lookY = pulse(t, 0.8, 0.9, 1.5, 1.7) * -7;
+      p.pupil = 1.35; p.tailAng = -176 * DEG; p.tailCurl = 105 * DEG; p.tailWave = 0.15; p.tailSpeed = 2;
     },
   },
 } satisfies Record<string, MatildaAnimation>;

@@ -60,6 +60,14 @@ export class Matilda extends Puppet {
   private onDone?: () => void;
   /** Optional spot for her eyes to follow, in world space. */
   watch: Point | null = null;
+  /** Speeds the current animation up or down. */
+  timeScale = 1;
+  /** 0 when something else is moving her through the air, so the hop does not add its own height. */
+  liftScale = 1;
+  shadowOn = true;
+  /** Something balanced on her head. */
+  private hat: Phaser.GameObjects.Image | null = null;
+  private readonly crown: Point = { x: 0, y: 0 };
 
   constructor(scene: Phaser.Scene) {
     super(scene, PARTS);
@@ -74,6 +82,20 @@ export class Matilda extends Puppet {
     const tail = (key: string) => ({ fill: rope(key, this.fills), halo: rope(haloKey(key), this.halos) });
     this.tails = { soft: tail('matilda/tail'), puff: tail('matilda/tail_puff') };
     this.apply();
+  }
+
+  /** Put a picture on her head, or take it off with null. Returns the old one. */
+  wear(key: string | null): void {
+    this.hat?.destroy();
+    this.hat = null;
+    if (!key) return;
+    this.hat = this.scene.add.image(this.crown.x, this.crown.y, key).setOrigin(0.5, 0.86).setScale(0.8 / artInfo(key).res);
+    this.fills.add(this.hat);
+  }
+
+  /** Top of her head, in room space. */
+  get headTop(): Point {
+    return { x: this.root.x + this.crown.x * this.facing, y: this.root.y + this.crown.y };
   }
 
   get playing(): MatildaAnimationName { return this.animName; }
@@ -98,6 +120,7 @@ export class Matilda extends Puppet {
 
   /** dt in seconds. */
   update(dt: number): void {
+    dt *= this.timeScale;
     this.time += dt;
     const { duration, loop } = this.anim;
     if (this.time >= duration) {
@@ -127,6 +150,8 @@ export class Matilda extends Puppet {
 
   private apply(): void {
     const p = this.pose, spec = BODIES[p.body];
+    p.lift *= this.liftScale;
+    this.shadow.setVisible(this.shadowOn);
     const squash = Math.sin(this.pop * Math.PI) * 0.09;
     this.halos.setPosition(p.shiftX, p.lift);
     this.fills.setPosition(p.shiftX, p.lift);
@@ -178,6 +203,8 @@ export class Matilda extends Puppet {
     this.put('earL', on(-50, -34), h.rot - 14 * DEG + p.earL);
     this.put('earR', on(52, -34), h.rot + 14 * DEG + p.earR);
     this.put('head', h, h.rot);
+    Object.assign(this.crown, on(0, -66));
+    this.hat?.setPosition(this.crown.x, this.crown.y).setRotation(h.rot);
     this.put('whiskers', on(8, 28), h.rot + p.headY * 0.004);
     this.put('nose', on(9, 21), h.rot);
     const mouth = on(9, 32);

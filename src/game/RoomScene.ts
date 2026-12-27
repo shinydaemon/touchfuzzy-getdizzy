@@ -1,0 +1,337 @@
+import Phaser from 'phaser';
+import { artInfo, artKeys, loadArt, PAD } from '../art/artLoader';
+import { Isaac } from '../characters/Isaac';
+import { Matilda } from '../characters/Matilda';
+import { ScriptRunner, clamp, ease, lerp, over, random, wobble, type Script, type ScriptHandle } from '../core/script';
+import type { Intent } from '../input/intents';
+import { TapInput } from '../input/TapInput';
+import { Mover } from '../player/Mover';
+import { onto, surfaceNear, type Surface } from '../player/surfaces';
+import { reactions } from '../reactions';
+import type { ReactionContext } from '../reactions/context';
+import { LAYER, RoomObject, pivotImage } from '../rooms/RoomObject';
+import type { Args, RoomData, StandData } from '../rooms/types';
+import { Effects } from './Effects';
+import type { HudScene } from './HudScene';
+import { Puzzles, type Hidden } from './Puzzles';
+
+const HEIGHT = 1200;
+const SIT_AFTER = 5;
+
+/** Runs any room from its data file. */
+export class RoomScene extends Phaser.Scene {
+  matilda!: Matilda;
+  isaac!: Isaac;
+  mover!: Mover;
+  puzzles!: Puzzles;
+  readonly objects = new Map<string, RoomObject>();
+  ready = false;
+  onReady: () => void = () => {};
+  /** 'play', then 'ending' while she goes to bed, then 'asleep' until the next tap. */
+  phase: 'play' | 'ending' | 'asleep' = 'play';
+  /** Tests set this and step time themselves. */
+  manual = false;
+
+  private fx!: Effects;
+  private hud!: HudScene;
+  private surfaces: Surface[] = [];
+  /** What Matilda is doing. Only ever one thing, and a new tap replaces it. */
+  private readonly orders = new ScriptRunner();
+  private order: ScriptHandle | null = null;
+  private pending: (() => Script) | null = null;
+  /** The object she is on her way to, until its reaction has happened. */
+  private aim: string | null = null;
+  /** Things that run regardless of taps: toys flying about, the ending. */
+  private readonly stage = new ScriptRunner();
+  private readonly peeks = new Map<Hidden, { img: Phaser.GameObjects.Image; turn: number }>();
+  private endingArt: Phaser.GameObjects.GameObject[] = [];
+  private night!: Phaser.GameObjects.Rectangle;
+  private cover!: Phaser.GameObjects.Rectangle;
+  private camX = 0;
+  private clock = 0;
+  private idle = 0;
+  private landed = 0;
+
+  constructor(private readonly room: RoomData, private readonly rand: () => number = random(Date.now())) { super('room'); }
+
+  async create() {
+    const { textures, room } = this;
+    const sharp = clamp(Math.max(this.scale.height, window.screen.height * (window.devicePixelRatio || 1)) / HEIGHT, 1, 1.6);
+    await Promise.all([
+      loadArt(textures, artKeys('matilda'), 1.5 * sharp, 6),
+      loadArt(textures, artKeys('isaac'), 1.4 * sharp, 5),
+      loadArt(textures, artKeys(room.id), 1.5),
+      loadArt(textures, artKeys('toys'), 2, 5),
+      loadArt(textures, artKeys('fx'), 1.5),
+    ]);
+    for (let x = 0; x < room.width; x += room.wallTile.width) {
+      this.add.image(x - PAD, -PAD, room.wallTile.art).setOrigin(0).setScale(1.0006 / artInfo(room.wallTile.art).res);
+    }
+    // More wall above, for windows taller than the room.
+    this.add.rectangle(0, 2, room.width, 1600, 0xfdeacb).setOrigin(0, 1);
+    room.decor.forEach((d, i) => pivotImage(this, d.art, d.pivot).setPosition(d.at[0], d.at[1]).setDepth(15 + i * 0.1));
+    room.objects.forEach((data, i) => this.objects.set(data.id, new RoomObject(this, data, i)));
+    this.surfaces = room.surfaces.map((s) => {
+      const ride = s.rides ? this.objects.get(s.rides) : undefined;
+      return ride ? { id: s.id, y: s.y, get x1() { return ride.x + s.x1; }, get x2() { return ride.x + s.x2; } } : s;
+    });
+    this.fx = new Effects(this);
+    this.isaac = new Isaac(this);
+    this.isaac.setPosition(room.isaac[0], room.isaac[1]);
+    this.isaac.root.setDepth(LAYER.isaac);
+    this.matilda = new Matilda(this);
+    this.night = this.add.rectangle(0, 0, room.width, HEIGHT, 0x3b3a78).setOrigin(0).setDepth(LAYER.night).setAlpha(0);
+    this.cover = this.add.rectangle(-2000, -500, room.width + 4000, HEIGHT + 1000, 0xfdeacb).setOrigin(0).setDepth(200);
+    this.scene.launch('hud');
+    this.hud = this.scene.get('hud') as HudScene;
+    new TapInput(this, () => this.targets(), (intent, x, y) => this.request(intent, x, y));
+    // The other scene is only ready on the next tick.
+    this.time.delayedCall(0, () => {
+      this.begin();
+      this.ready = true;
+      this.onReady();
+    });
+  }
+
+  /** Set the room up fresh, with the toys somewhere new. */
+  private begin() {
+    this.orders.clear();
+    this.stage.clear();
+    this.order = this.pending = this.aim = null;
+    for (const o of this.objects.values()) o.reset();
+    for (const p of this.peeks.values()) p.img.destroy();
+    this.peeks.clear();
+    this.endingArt.forEach((g) => g.destroy());
+    this.endingArt = [];
+    this.night.setAlpha(0);
+    this.phase = 'play';
+    this.landed = 0;
+    this.puzzles = new Puzzles(this.room, this.rand);
+    const start = this.surface(this.room.start.surface);
+    this.mover = new Mover(this.matilda, () => this.surfaces, start, this.room.start.x);
+    const m = this.matilda;
+    m.wear(null);
+    m.timeScale = m.liftScale = 1;
+    m.shadowOn = true;
+    m.root.setRotation(0).setVisible(true).setDepth(LAYER.matilda);
+    m.setFacing(1);
+    m.play('idle');
+    this.isaac.play('idle');
+    this.hud.reset(this.puzzles.hidden.map((h) => h.toy));
+    this.hud.setVisible(true);
+    this.camX = this.camGoal();
+    this.stage.run(over(0.6, (k) => this.cover.setAlpha(1 - k)));
+  }
+
+  private surface(id: string): Surface {
+    const s = this.surfaces.find((q) => q.id === id);
+    if (!s) throw new Error(`Room "${this.room.id}" has no surface "${id}"`);
+    return s;
+  }
+
+  private object = (id: string): RoomObject => {
+    const o = this.objects.get(id);
+    if (!o) throw new Error(`Room "${this.room.id}" has no object "${id}"`);
+    return o;
+  };
+
+  targets() {
+    const { x, y } = this.isaac;
+    return [...[...this.objects.values()].map((o) => o.tapArea), { id: 'isaac', left: x - 120, top: y - 780, width: 240, height: 780 }];
+  }
+
+  // ---- what the player asks for ----------------------------------------------
+
+  request(intent: Intent, x: number, y: number) {
+    if (!this.ready) return;
+    this.fx.touch(x, y);
+    if (this.phase === 'asleep') return this.playAgain();
+    if (intent.kind === 'use') {
+      if (intent.object !== 'isaac') this.object(intent.object).nudge();
+      // Tapping the same thing again and again must not keep starting her over.
+      if (this.phase === 'play' && this.aim !== intent.object) {
+        this.aim = intent.object;
+        this.pending = () => this.use(intent.object);
+      }
+      return;
+    }
+    if (this.phase !== 'play') return;
+    const target = surfaceNear(intent.x, intent.y, this.surfaces, this.surfaces[0]);
+    const goal = onto(target, intent.x);
+    this.aim = null;
+    this.fx.paw(goal, target.y);
+    this.pending = () => this.mover.travel(goal, target);
+  }
+
+  private *use(id: string): Script {
+    const { mover, matilda: m } = this;
+    if (id === 'isaac') {
+      const side = mover.x < this.isaac.x ? -1 : 1;
+      yield* mover.travel(this.isaac.x + side * 230, this.surfaces[0]);
+      mover.face(this.isaac.x);
+      this.isaac.setFacing(side as 1 | -1);
+      this.isaac.play('wave');
+      this.stage.run((function* (isaac: Isaac): Script { yield 2.4; isaac.play('idle'); isaac.setFacing(1); })(this.isaac));
+      yield* reactions.helloIsaac(this.context(this.object(this.room.bed), {}, () => { this.aim = null; }));
+      return;
+    }
+    const obj = this.object(id);
+    const next = this.puzzles.next(id), soon = this.puzzles.tooSoon(id);
+    const stand: StandData = next?.step.stand ?? obj.data.stand;
+    const name = (next ? next.step.reaction : soon?.place.tooSoon) ?? obj.data.reaction;
+    if (mover.inside !== id) yield* mover.travel(obj.x + stand.dx, this.surface(stand.surface ?? this.surfaces[0].id));
+    yield () => !obj.busy;
+    if (stand.face) m.setFacing(stand.face); else mover.face(obj.x);
+    let hit = false, found = false;
+    const c = this.context(obj, next?.step.args ?? obj.data.args ?? {}, () => {
+      if (hit) return;
+      hit = true;
+      this.aim = null;
+      if (next) found = this.advance(next.hidden);
+    });
+    yield* reactions[name](c);
+    c.hit();
+    if (found && !mover.inside) { m.play('cheer'); yield 1.3; }
+  }
+
+  private context(obj: RoomObject, args: Args, hit: () => void): ReactionContext {
+    return { obj, args, hit, m: this.matilda, mover: this.mover, isaac: this.isaac, fx: this.fx, object: this.object };
+  }
+
+  // ---- toys --------------------------------------------------------------------
+
+  private advance(h: Hidden): boolean {
+    const obj = this.object(h.place.object), what = this.puzzles.advance(h);
+    if (what === 'peek') {
+      const { at, turn = 0 } = h.place.peek!;
+      const img = this.add.image(obj.x + at[0], obj.y + at[1], `toys/${h.toy}`).setDepth(obj.depthNow - 0.06).setScale(0.85 / artInfo(`toys/${h.toy}`).res);
+      this.peeks.set(h, { img, turn });
+      this.fx.burst('star', img.x, img.y, 4, 160);
+    }
+    if (what === 'found') this.stage.run(this.release(h, obj));
+    return what === 'found';
+  }
+
+  /** Out it pops, she admires it, and up it goes to the top of the screen. */
+  private *release(h: Hidden, obj: RoomObject): Script {
+    const peek = this.peeks.get(h), i = this.puzzles.hidden.indexOf(h), unit = 1 / artInfo(`toys/${h.toy}`).res;
+    const x0 = peek?.img.x ?? obj.x + h.place.toyAt[0], y0 = peek?.img.y ?? obj.y + h.place.toyAt[1];
+    peek?.img.destroy();
+    this.peeks.delete(h);
+    const toy = this.add.image(x0, y0, `toys/${h.toy}`).setDepth(LAYER.effects + 1).setScale(unit);
+    this.fx.burst('star', x0, y0, 10, 340);
+    const view = () => this.scale.width / this.cameras.main.zoom / 2;
+    const x1 = clamp(x0, this.camX - view() + 180, this.camX + view() - 180), y1 = 430;
+    yield* over(0.75, (k) => toy.setPosition(lerp(x0, x1, k), lerp(y0, y1, k) - Math.sin(k * Math.PI) * 120).setScale(unit * lerp(1, 1.7, k)).setAngle(k * 360), ease.out);
+    this.fx.burst('star', x1, y1, 8, 300);
+    yield* over(0.8, (k) => toy.setAngle(wobble(k, 3) * 14));
+    yield* over(0.55, (k) => {
+      const s = this.hud.slotAt(i), cam = this.cameras.main;
+      const hx = this.camX + (s.x - this.scale.width / 2) / cam.zoom, hy = HEIGHT / 2 + (s.y - this.scale.height / 2) / cam.zoom;
+      toy.setPosition(lerp(x1, hx, k), lerp(y1, hy, k)).setScale(lerp(unit * 1.7, s.scale / cam.zoom, k));
+    }, ease.in);
+    toy.destroy();
+    this.hud.fill(i);
+    if (++this.landed === this.puzzles.hidden.length) { this.phase = 'ending'; this.pending = () => this.bedtime(); }
+  }
+
+  // ---- the end of the room --------------------------------------------------------
+
+  private *bedtime(): Script {
+    const { mover, matilda: m } = this, bed = this.object(this.room.bed);
+    yield* mover.settle();
+    m.play('cheer');
+    yield 1.3;
+    const glow = this.add.image(bed.x, bed.y - 90, 'living_room/lamp_glow').setDepth(LAYER.furniture - 1).setScale(0);
+    this.endingArt.push(glow);
+    this.stage.run(over(1, (k) => glow.setScale((1.15 * k) / artInfo('living_room/lamp_glow').res), ease.back));
+    yield* mover.travel(bed.x - 200, this.surfaces[0]);
+    yield () => !bed.busy;
+    yield* mover.hop(bed.x, bed.y - 8, null, 90);
+    mover.occupy(bed.id, () => bed.raise(false));
+    m.shadowOn = false;
+    bed.raise(true);
+    bed.nudge(1.4);
+    // Round and round, then down.
+    for (const dir of [-1, 1, -1] as const) { m.setFacing(dir); m.play('walk'); yield 0.42; }
+    m.play('bat');
+    yield 0.8;
+    m.play('sit');
+    yield 0.6;
+    bed.spotlight(true);
+    m.root.setDepth(LAYER.spotlight + 1);
+    glow.setDepth(LAYER.spotlight - 1);
+    m.play('sleep');
+    yield* over(1.6, (k) => this.night.setAlpha(k * 0.62));
+    this.stage.run(this.toyDance(bed));
+    yield 1.8;
+    this.phase = 'asleep';
+  }
+
+  /** Her finds bob about over the bed while she sleeps. */
+  private *toyDance(bed: RoomObject): Script {
+    const left = this.camGoal() - Math.min(this.scale.width / this.cameras.main.zoom / 2, 960);
+    const moon = this.add.image(Math.max(left + 260, bed.x - 700), 230, 'fx/moon').setDepth(LAYER.spotlight - 1).setScale(0);
+    const toys = this.puzzles.hidden.map((h, i) => {
+      const img = this.add.image(0, 0, `toys/${h.toy}`).setDepth(LAYER.effects).setScale(0);
+      return { img, unit: 1 / artInfo(`toys/${h.toy}`).res, a: ((i - 2) * 34 * Math.PI) / 180 };
+    });
+    this.endingArt.push(moon, ...toys.map((t) => t.img));
+    let t = 0;
+    for (;;) {
+      t += yield;
+      moon.setScale(((1.2 * ease.back(clamp(t / 0.8, 0, 1))) / artInfo('fx/moon').res));
+      toys.forEach(({ img, unit, a }, i) => {
+        const k = clamp((t - i * 0.18) / 0.5, 0, 1);
+        img.setPosition(bed.x - 60 + Math.sin(a) * 225, bed.y - 170 - Math.cos(a) * 270 + Math.sin(t * 2 + i) * 14).setScale(k ? unit * ease.back(k) : 0).setAngle(Math.sin(t * 1.6 + i * 2) * 10);
+      });
+    }
+  }
+
+  private playAgain() {
+    this.phase = 'ending';
+    this.matilda.play('stare');
+    // Start afresh only once this script has finished, because begin() clears every script.
+    this.stage.run(over(0.5, (k) => this.cover.setAlpha(k)), () => this.begin());
+  }
+
+  // ---- every frame --------------------------------------------------------------------
+
+  update(_: number, ms: number) { if (this.ready && !this.manual) this.step(Math.min(ms, 50) / 1000); }
+
+  step(dt: number) {
+    this.clock += dt;
+    if (this.pending && !this.mover.airborne) {
+      const make = this.pending;
+      this.pending = null;
+      this.orders.cancel(this.order);
+      this.matilda.watch = null;
+      this.idle = 0;
+      this.order = this.orders.run(make(), () => { this.order = null; });
+    }
+    this.orders.update(dt);
+    this.stage.update(dt);
+    for (const o of this.objects.values()) o.update(dt);
+    if (this.order || this.pending) this.idle = 0;
+    else if ((this.idle += dt) > SIT_AFTER && this.mover.surface && this.matilda.playing !== 'sit') this.matilda.play('sit');
+    else if (this.idle > 0.2 && this.idle < SIT_AFTER && this.mover.surface && this.matilda.playing !== 'idle') this.matilda.play('idle');
+    this.matilda.update(dt);
+    this.isaac.update(dt);
+    this.fx.update(dt);
+    for (const { img, turn } of this.peeks.values()) img.setAngle(turn + Math.max(0, Math.sin(this.clock * 2)) * Math.sin(this.clock * 22) * 8);
+    this.camera(dt);
+  }
+
+  private camGoal(): number {
+    const half = this.scale.width / this.zoom() / 2;
+    const x = this.phase === 'play' ? this.mover.x + this.matilda.facing * 170 : this.mover.x;
+    return half * 2 >= this.room.width ? this.room.width / 2 : clamp(x, half, this.room.width - half);
+  }
+
+  private zoom() { return Math.min(this.scale.height / HEIGHT, this.scale.width / 1000); }
+
+  private camera(dt: number) {
+    this.camX += (this.camGoal() - this.camX) * (1 - Math.exp(-dt * 2.4));
+    this.cameras.main.setZoom(this.zoom()).centerOn(this.camX, HEIGHT / 2);
+  }
+}

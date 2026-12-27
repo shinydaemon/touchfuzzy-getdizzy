@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Matilda's Big Adventure</title>
+<meta name="claude:search" content="Tap-to-explore storybook game for a young child. Matilda, a fluffy black cat, walks and hops round a cosy cartoon living room. Tap things to see funny reactions, find five hidden cat toys, then she curls up in bed. A gentle hidden object and point-and-click game with no timer or losing.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+html,body{height:100%;margin:0;overflow:hidden;background:#e9b27b;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{height:100%;touch-action:none;position:relative;background:#fdeacb}
+#stage canvas{display:block}
+#stage svg{position:absolute;inset:0;margin:auto;width:110px;animation:b 1s ease-in-out infinite alternate}
+#stage.ready svg{display:none}
+@keyframes b{from{transform:scale(.85)}to{transform:scale(1.05)}}
+</style>
+</head>
+<body>
+<div id="stage"><svg viewBox="0 0 90 90" role="img" aria-label="Loading" fill="#c98a5c"><ellipse cx="45" cy="58" rx="22" ry="18"/><ellipse cx="17" cy="38" rx="9" ry="12"/><ellipse cx="35" cy="22" rx="9" ry="13"/><ellipse cx="56" cy="22" rx="9" ry="13"/><ellipse cx="74" cy="38" rx="9" ry="12"/></svg></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
