@@ -12,11 +12,11 @@ export class Puzzles {
     this.hidden = room.hiding.map((group, i) => ({ place: group[Math.floor(rand() * group.length)], toy: toys[i], done: 0, found: false }));
   }
 
-  /** The puzzle step this object would complete if tapped now. */
+  /** The puzzle step Matilda would complete by herself if this object were tapped now. */
   next(object: string): { hidden: Hidden; step: StepData } | null {
     for (const hidden of this.hidden) {
       const step = hidden.found ? undefined : hidden.place.steps[hidden.done];
-      if (step?.object === object) return { hidden, step };
+      if (step?.object === object && !step.helper) return { hidden, step };
     }
     return null;
   }
@@ -25,6 +25,21 @@ export class Puzzles {
   tooSoon(object: string): Hidden | null {
     return this.hidden.find((h) => !h.found && h.place.object === object && h.place.steps[h.done].object !== object) ?? null;
   }
+
+  /** The toy still hidden in this object, if any. A helper can get it straight out. */
+  hiddenIn(object: string): Hidden | null { return this.hidden.find((h) => !h.found && h.place.object === object) ?? null; }
+
+  /** Whether she is part of the way through something. */
+  get halfway() { return this.hidden.some((h) => !h.found && h.done > 0); }
+
+  /** The best thing to point at: a puzzle she has started, or else whichever is nearest. */
+  clue(distance: (object: string) => number): { hidden: Hidden; step: StepData } | null {
+    const open = this.hidden.filter((h) => !h.found).map((hidden) => ({ hidden, step: hidden.place.steps[hidden.done] }));
+    const rank = (c: { hidden: Hidden; step: StepData }) => distance(c.step.object) - (c.hidden.done ? 1e6 : 0);
+    return open.length ? open.reduce((a, b) => (rank(b) < rank(a) ? b : a)) : null;
+  }
+
+  solve(h: Hidden) { h.done = h.place.steps.length; h.found = true; }
 
   advance(h: Hidden): 'found' | 'peek' | 'more' {
     h.done++;

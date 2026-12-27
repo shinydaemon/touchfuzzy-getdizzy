@@ -87,6 +87,16 @@ export const annabelleAnimations = {
       p.lookX = 2 + d * 4; p.lookY = d * 5; p.brow = d * -3; p.mouth = d > 0.5 && t < 2 ? 'hmm' : 'grin';
     },
   },
+  offer: {
+    // a hand held out: for stroking, feeding and rolling things
+    duration: 1.4, loop: true,
+    sample(t, p) {
+      const d = pulse(t, -0.2, 0, 9, 10), w = Math.sin((t / 1.4) * Math.PI * 4);
+      p.hipY = d * 26; p.footNX = -14; p.footFX = 14; p.torso = d * 16 * DEG; p.headRot = d * -4 * DEG; p.skirt = d * -8 * DEG;
+      p.handF = 'open'; p.armF1 = (-56 + w * 7) * DEG; p.armF2 = (-66 + w * 9) * DEG; p.wristF = (10 + w * 12) * DEG;
+      p.armN1 = 20 * DEG; p.armN2 = -24 * DEG; p.lookX = 5; p.lookY = 4; p.mouth = 'grin'; p.eyes = t > 0.95 && t < 1.35 ? 'happy' : 'open';
+    },
+  },
   giggle: {
     duration: 1.8, loop: true,
     sample(t, p) {

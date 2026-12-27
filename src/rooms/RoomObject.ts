@@ -3,7 +3,7 @@ import { artInfo, PAD } from '../art/artLoader';
 import { ScriptRunner, over, wobble, type Script } from '../core/script';
 import type { ObjectData } from './types';
 
-export const LAYER = { wall: 10, furniture: 20, things: 30, isaac: 40, matilda: 50, inFront: 60, night: 70, spotlight: 75, effects: 80 } as const;
+export const LAYER = { wall: 10, furniture: 20, things: 30, isaac: 40, annabelle: 41, hoover: 45, matilda: 50, inFront: 60, night: 70, spotlight: 75, effects: 80 } as const;
 
 export function pivotImage(scene: Phaser.Scene, key: string, pivot: readonly [number, number]): Phaser.GameObjects.Image {
   const { width, height, res } = artInfo(key);

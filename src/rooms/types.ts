@@ -1,4 +1,6 @@
+import type { HelperId } from '../game/Helper';
 import type { ReactionName } from '../reactions';
+import type { HelpName } from '../reactions/helps';
 
 /** Positions are room units: 1200 high, y grows downwards. [x, y] pairs inside an object are measured from its own `at`. */
 export type XY = readonly [number, number];
@@ -33,6 +35,9 @@ export interface StandData {
 /** Settings for a reaction. Each reaction says which it uses. */
 export type Args = Readonly<Record<string, number | string | boolean>>;
 
+/** Something a helper can do with an object, and where they stand to do it. */
+export interface HelpData { does: HelpName; dx: number }
+
 export interface ObjectData {
   id: string;
   at: XY;
@@ -43,10 +48,16 @@ export interface ObjectData {
   stand: StandData;
   reaction: ReactionName;
   args?: Args;
+  /** What Isaac or Annabelle can do here when asked. A toy hidden here comes out when they do it. */
+  help?: Partial<Record<HelperId, HelpData>>;
+  /** Matilda cannot manage this alone, and thinks of this person when she tries. */
+  needs?: HelperId;
 }
 
 export interface StepData {
   object: string;
+  /** Only this person can do it. */
+  helper?: HelperId;
   /** Leave out to use the object's normal reaction. */
   reaction?: ReactionName;
   args?: Args;
@@ -64,8 +75,6 @@ export interface HidingPlace {
   peek?: { after: number; at: XY; turn?: number };
   /** What the final object does if it is tapped too early. */
   tooSoon?: ReactionName;
-  /** This one is Isaac's job. */
-  isaac?: boolean;
 }
 
 export interface RoomData {
@@ -74,7 +83,9 @@ export interface RoomData {
   wallTile: { art: string; width: number };
   decor: { art: string; at: XY; pivot: XY }[];
   start: { x: number; surface: string };
+  /** Where Isaac and Annabelle wait. */
   isaac: XY;
+  annabelle: XY;
   surfaces: SurfaceData[];
   objects: ObjectData[];
   /** Object she sleeps in once every toy is found. */

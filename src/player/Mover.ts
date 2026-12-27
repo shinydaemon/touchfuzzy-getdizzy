@@ -13,6 +13,8 @@ export class Mover {
   airborne = false;
   /** Object she is sitting in or hanging from, if any. */
   inside: string | null = null;
+  /** Runs everywhere, however short the way. */
+  hurry = false;
   private onLeave: (() => void) | null = null;
 
   constructor(readonly matilda: Matilda, private readonly surfaces: () => Surface[], start: Surface, x: number) {
@@ -57,8 +59,8 @@ export class Mover {
     const s = this.surface!;
     const goal = onto(s, x);
     if (Math.abs(goal - this.x) < 8) return;
-    const run = Math.abs(goal - this.x) > RUN_FROM;
-    const speed = run ? RUN_SPEED : WALK_SPEED * WALK_RATE;
+    const run = this.hurry || Math.abs(goal - this.x) > RUN_FROM;
+    const speed = run ? RUN_SPEED * (this.hurry ? 1.25 : 1) : WALK_SPEED * WALK_RATE;
     this.face(goal);
     try {
       this.matilda.play(run ? 'run' : 'walk');

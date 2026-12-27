@@ -44,7 +44,6 @@ export class Annabelle extends Person<AnnabelleAnimationName> {
     this.apply();
   }
 
-  private outside = (p: Point): Point => ({ x: this.root.x + p.x * this.root.scaleX, y: this.root.y + this.pose.lift + p.y });
   /** The dangling feather, in room space. */
   get lureAt(): Point { return this.outside(this.lure); }
   /** The ring she blows bubbles through, in room space. */

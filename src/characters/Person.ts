@@ -30,6 +30,7 @@ export class Person<Name extends string> extends Puppet {
   private from: PersonPose;
   private blend = 1;
   private blinkIn = 3;
+  timeScale = 1;
   private readonly shadow: Phaser.GameObjects.Ellipse;
   /** Where the far hand is, and how it is turned. */
   protected grip = new Joint();
@@ -44,6 +45,11 @@ export class Person<Name extends string> extends Puppet {
     this.root.addAt(this.shadow, 0);
   }
 
+  /** A point on the body, in room space. */
+  protected outside(p: Point): Point { return { x: this.root.x + p.x * this.root.scaleX, y: this.root.y + this.pose.lift + p.y }; }
+  /** The palm of the hand that does things, in room space. */
+  get handAt(): Point { return this.outside(this.grip.at(0, 26)); }
+
   get playing(): Name { return this.animName; }
 
   play(name: Name): void {
@@ -55,7 +61,7 @@ export class Person<Name extends string> extends Puppet {
   }
 
   update(dt: number): void {
-    this.time += dt;
+    this.time += dt * this.timeScale;
     if (this.time >= this.anim.duration) this.time = this.anim.loop ? this.time % this.anim.duration : this.anim.duration;
     Object.assign(this.target, this.rest());
     this.anim.sample(this.time, this.target);

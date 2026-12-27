@@ -1,4 +1,5 @@
 // Photographs a room. Needs the dev server.
+// Also: "isaac>cupboard@0.5" (ask a helper, times after they start), "hint@1", "hoover@1" (it arrives), "wait@3" (nothing is tapped)
 // node tools/room-shots.mjs out.png seed "camX" | "object@0.5,1.2" ...   (tap an object, then photograph at those times after she arrives)
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -23,8 +24,22 @@ for (const job of jobs) {
   }
   const [id, times] = job.split('@');
   const ok = await p.evaluate((id) => {
+    const until = (f) => { let n = 0; while (!f() && n++ < 1500) room.step(1 / 60); return n < 1500; };
+    const tap = (o) => room.request({ kind: 'use', object: o }, 0, 0);
+    if (id === 'wait') return true;
+    if (id.includes('>')) {
+      const [who, what] = id.split('>'), h = room.friends[who + 'H'];
+      tap(who); for (let i = 0; i < 40; i++) room.step(1 / 60);
+      tap(what); return until(() => h.committed);
+    }
+    if (id === 'bedtime') {
+      room.puzzles.hidden.forEach((h) => { if (!h.found) room.helped(h); });
+      return until(() => room.phase === 'asleep');
+    }
+    if (id === 'hint') { room.friends.stuck = 45; return until(() => room.isaac.playing === 'point'); }
+    if (id === 'hoover') { room.hoover.enter(room.view(), () => 0); return until(() => room.matilda.playing === 'puff'); }
     room.request({ kind: 'use', object: id }, 0, 0);
-    const m = room.mover, o = id === 'isaac' ? room.isaac : room.objects.get(id);
+    const m = room.mover, o = room[id] ?? room.objects.get(id);
     room.step(1 / 60);
     // run on until the reaction itself starts
     let n = 0;

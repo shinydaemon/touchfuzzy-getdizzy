@@ -1,5 +1,88 @@
-import { clamp, ease, lerp, over, wobble } from '../core/script';
+import { clamp, ease, lerp, over, wobble, type Script } from '../core/script';
+import type { RoomObject } from '../rooms/RoomObject';
 import { num, type Reaction, type ReactionContext } from './context';
+
+// ---- things objects do by themselves, whoever sets them off ----------------------------
+
+export function* yarnRolls(obj: RoomObject, reach: number): Script {
+  const ball = obj.part('ball');
+  yield* over(0.45, (k) => ball.set(lerp(0, 190, k), lerp(0, 116, k * k) - Math.sin(k * Math.PI) * 90, k * 260));
+  yield* over(1.1, (k) => { const dx = lerp(190, reach, k); ball.set(dx, 116, 260 + dx); }, ease.out);
+  yield 1.1;
+  yield* over(1, (k) => ball.set(lerp(reach, 190, k), 116, lerp(260 + reach, 260, k)), ease.inOut);
+  yield* over(0.45, (k) => ball.set(lerp(190, 0, k), lerp(116, 0, k) - Math.sin(k * Math.PI) * 130, lerp(260, 0, k)));
+  ball.set();
+}
+
+export function* lampClicks(obj: RoomObject): Script {
+  obj.state = obj.state ? 0 : 1;
+  obj.part('glow').show(obj.state === 1);
+  yield* over(1, (k) => {
+    obj.part('cord').set(0, Math.max(0, wobble(k, 4)) * 24, wobble(k, 4) * 22);
+    obj.part('shade').set(0, 0, wobble(k, 3) * 5);
+    obj.part('glow').set(0, 0, 0, 1 + wobble(k, 2) * 0.12);
+  });
+}
+
+export function* cuckooPops(obj: RoomObject): Script {
+  const door = obj.part('door'), bird = obj.part('cuckoo').show(true);
+  const swing = (k: number) => obj.part('pendulum').set(0, 0, Math.sin(k * 20) * 24);
+  yield* over(0.18, (k) => door.set(0, 0, 0, lerp(1, -0.7, k), 1));
+  yield* over(1.8, (k) => {
+    const out = Math.min(1, k * 7) * Math.min(1, (1 - k) * 7);
+    const peep = 1 + Math.sin(k * Math.PI * 8) * 0.24;
+    bird.set(0, 0, Math.sin(k * Math.PI * 8) * 5, Math.max(0.05, out * peep), 1);
+    swing(k);
+  });
+  bird.show(false);
+  yield* over(0.18, (k) => door.set(0, 0, 0, lerp(-0.7, 1, k), 1));
+  yield* over(0.5, (k) => obj.part('pendulum').set(0, 0, Math.sin(20) * 24 * (1 - k)));
+}
+
+export function* tvPlays(obj: RoomObject): Script {
+  const sea = obj.part('sea').show(true), fish = obj.part('fish').show(true), turn = ++obj.state;
+  let last = 0;
+  yield* over(4.2, (k) => {
+    const x = Math.sin(k * Math.PI * 4) * 112;
+    const dir = x >= last ? 1 : -1;
+    last = x;
+    fish.set(x, Math.sin(k * 24) * 26, 0, dir, 1);
+    sea.set(0, 0, 0, 1, Math.min(1, 0.04 + k * 14));
+  });
+  if (turn !== obj.state) return;
+  fish.show(false);
+  yield* over(0.2, (k) => sea.set(0, 0, 0, 1, 1 - k * 0.97));
+  sea.show(false);
+}
+
+export function* goldfishJumps(obj: RoomObject): Script {
+  const fish = obj.part('fish');
+  yield* over(0.8, (k) => fish.set(Math.sin(k * Math.PI * 4) * 40, 0, 0, Math.cos(k * Math.PI * 4) >= 0 ? 1 : -1, 1));
+  yield* over(0.8, (k) => fish.set(Math.sin(k * Math.PI * 2) * -26, -4 * 190 * k * (1 - k), lerp(-80, 280, k)));
+  yield* over(0.6, (k) => { fish.set(wobble(k, 2) * 30, 0); obj.part('back').set(0, 0, 0, 1 + wobble(k, 3) * 0.04, 1 - wobble(k, 3) * 0.04); });
+  fish.set();
+  obj.part('back').set();
+}
+
+export function* doorsOpen(obj: RoomObject): Script {
+  const doors = (k: number) => { for (const n of ['left', 'right']) obj.part(n).set(0, 0, 0, lerp(1, 0.18, k), 1 + k * 0.04); };
+  yield* over(0.4, doors, ease.back);
+  yield 3;
+  yield* over(0.35, (k) => doors(1 - k), ease.in);
+}
+
+/** Whoever lives in the hole hops out, looks about, and hops home. */
+export function* neighbourVisits(obj: RoomObject): Script {
+  const eyes = obj.part('eyes').show(false), who = obj.part('neighbour').show(true);
+  yield* over(0.5, (k) => who.set(-30 * k, 74 * k - Math.sin(k * Math.PI) * 90, k * -360, 0.5 + k * 0.5));
+  for (const dir of [1, -1, 1]) yield* over(0.42, (k) => who.set(-30, 74 - Math.sin(k * Math.PI) * 34, Math.sin(k * Math.PI) * 9 * dir, 1 + wobble(k, 1) * 0.08, 1 - wobble(k, 1) * 0.08));
+  yield* over(0.5, (k) => who.set(-30 * (1 - k), 74 * (1 - k) - Math.sin(k * Math.PI) * 90, k * 360, 1 - k * 0.5));
+  who.show(false);
+  yield 0.5;
+  eyes.show(true);
+}
+
+// ---- reactions ---------------------------------------------------------------------------
 
 function* swat(c: ReactionContext) {
   c.m.play('swat');
@@ -74,18 +157,10 @@ const birdTease: Reaction = function* (c) {
 
 /** The ball rolls away, she gives chase, it rolls home. args.reach: how far it goes. */
 const yarnRoll: Reaction = function* (c) {
-  const { obj, m, mover } = c, ball = obj.part('ball'), reach = num(c, 'reach', 400);
+  const { obj, m, mover } = c, reach = num(c, 'reach', 400);
   yield* swat(c);
   c.hit();
-  let dx = 0;
-  obj.act((function* () {
-    yield* over(0.45, (k) => ball.set(lerp(0, 190, k), lerp(0, 116, k * k) - Math.sin(k * Math.PI) * 90, k * 260));
-    yield* over(1.1, (k) => { dx = lerp(190, reach, k); ball.set(dx, 116, 260 + dx); }, ease.out);
-    yield 1.1;
-    yield* over(1, (k) => ball.set(lerp(reach, 190, k), 116, lerp(260 + reach, 260, k)), ease.inOut);
-    yield* over(0.45, (k) => ball.set(lerp(190, 0, k), lerp(116, 0, k) - Math.sin(k * Math.PI) * 130, lerp(260, 0, k)));
-    ball.set();
-  })());
+  obj.act(yarnRolls(obj, reach));
   yield 0.35;
   yield* mover.walkTo(obj.x + reach - 215);
   yield* swat(c);
@@ -177,18 +252,11 @@ const tunnel: Reaction = function* (c) {
 
 /** Click. Light on. Click. Light off. Cats love this one. */
 const lampToggle: Reaction = function* (c) {
-  const { obj, m } = c;
   yield* swat(c);
   c.hit();
-  obj.state = obj.state ? 0 : 1;
-  obj.part('glow').show(obj.state === 1);
-  obj.act(over(1, (k) => {
-    obj.part('cord').set(0, Math.max(0, wobble(k, 4)) * 24, wobble(k, 4) * 22);
-    obj.part('shade').set(0, 0, wobble(k, 3) * 5);
-    obj.part('glow').set(0, 0, 0, 1 + wobble(k, 2) * 0.12);
-  }));
+  c.obj.act(lampClicks(c.obj));
   yield 0.4;
-  m.play('stare');
+  c.m.play('stare');
   yield 1.2;
 };
 
@@ -230,20 +298,7 @@ const cuckoo: Reaction = function* (c) {
   const { obj, m, mover } = c;
   yield* mover.leap(num(c, 'leap', 260), () => {
     c.hit();
-    obj.act((function* () {
-      const door = obj.part('door'), bird = obj.part('cuckoo').show(true);
-      const swing = (k: number) => obj.part('pendulum').set(0, 0, Math.sin(k * 20) * 24);
-      yield* over(0.18, (k) => door.set(0, 0, 0, lerp(1, -0.7, k), 1));
-      yield* over(1.8, (k) => {
-        const out = Math.min(1, k * 7) * Math.min(1, (1 - k) * 7);
-        const peep = 1 + Math.sin(k * Math.PI * 8) * 0.24;
-        bird.set(0, 0, Math.sin(k * Math.PI * 8) * 5, Math.max(0.05, out * peep), 1);
-        swing(k);
-      });
-      bird.show(false);
-      yield* over(0.18, (k) => door.set(0, 0, 0, lerp(-0.7, 1, k), 1));
-      yield* over(0.5, (k) => obj.part('pendulum').set(0, 0, Math.sin(20) * 24 * (1 - k)));
-    })());
+    obj.act(cuckooPops(obj));
   });
   m.play('puff');
   yield 1.3;
@@ -251,18 +306,19 @@ const cuckoo: Reaction = function* (c) {
   yield 0.8;
 };
 
-/** Too high. Too high. She gives the pouffe a meaningful look. */
+/** Too high. Too high. args.look: something that might help, which she gives a meaningful look. */
 const jumpMiss: Reaction = function* (c) {
-  const { obj, m, mover } = c, pouffe = c.object('pouffe');
+  const { obj, m, mover } = c, clue = typeof c.args.look === 'string' ? c.object(c.args.look) : null;
   for (let i = 0; i < 2; i++) {
     yield* mover.leap(110 + i * 40, () => obj.nudge(0.4));
+    if (!i) c.hit();
     yield 0.12;
   }
   m.play('sit');
-  mover.face(pouffe.x);
+  mover.face((clue ?? obj).x);
   yield 0.35;
-  m.watch = { x: pouffe.x, y: pouffe.y - 60 };
-  pouffe.act(over(1.1, (k) => pouffe.part('pouffe').set(0, -Math.abs(Math.sin(k * Math.PI * 3)) * 26 * (1 - k), wobble(k, 4) * 6)));
+  m.watch = { x: (clue ?? obj).x, y: (clue ?? obj).y - 60 };
+  clue?.act(over(1.1, (k) => clue.part(clue.data.parts[0].name).set(0, -Math.abs(Math.sin(k * Math.PI * 3)) * 26 * (1 - k), wobble(k, 4) * 6)));
   yield 1.4;
 };
 
@@ -301,27 +357,10 @@ const pushTo: Reaction = function* (c) {
 
 /** A fish, right there, behind the glass. */
 const tvFish: Reaction = function* (c) {
-  const { obj, m } = c, sea = obj.part('sea'), fish = obj.part('fish');
+  const { obj, m } = c;
   yield* swat(c);
   c.hit();
-  obj.state++;
-  const turn = obj.state;
-  sea.show(true);
-  fish.show(true);
-  obj.act((function* () {
-    let last = 0;
-    yield* over(4.2, (k) => {
-      const x = Math.sin(k * Math.PI * 4) * 112;
-      const dir = x >= last ? 1 : -1;
-      last = x;
-      fish.set(x, Math.sin(k * 24) * 26, 0, dir, 1);
-      sea.set(0, 0, 0, 1, Math.min(1, 0.04 + k * 14));
-    });
-    if (turn !== obj.state) return;
-    fish.show(false);
-    yield* over(0.2, (k) => sea.set(0, 0, 0, 1, 1 - k * 0.97));
-    sea.show(false);
-  })());
+  obj.act(tvPlays(obj));
   yield 0.5;
   for (let i = 0; i < 3; i++) { yield* swat(c); obj.nudge(0.5); yield 0.45; }
   m.play('chatter');
@@ -390,31 +429,28 @@ const cupboardStuck: Reaction = function* (c) {
   yield 1.2;
 };
 
-const cupboardOpen: Reaction = function* (c) {
-  const { obj } = c;
-  const doors = (k: number) => { for (const n of ['left', 'right']) obj.part(n).set(0, 0, 0, lerp(1, 0.18, k), 1 + k * 0.04); };
-  yield* swat(c);
-  obj.act((function* () {
-    yield* over(0.4, doors, ease.back);
-    yield 3;
-    yield* over(0.35, (k) => doors(1 - k), ease.in);
-  })());
-  yield 0.3;
+/** Paws in, as far as they go. Not far enough. args.sneeze: dusty in there. */
+const tooDeep: Reaction = function* (c) {
+  const { obj, m } = c, eyes = obj.part('eyes');
+  m.play('bat');
+  yield 0.7;
   c.hit();
-  yield 0.8;
+  obj.act((function* () {
+    yield* over(0.16, (k) => eyes.set(0, 0, 0, 1, 1 - k * 0.9));
+    yield* over(0.7, (k) => eyes.set(wobble(k, 2) * 26, 0, 0, 1.25, 1.25));
+    eyes.set();
+  })());
+  yield 0.7;
+  if (c.args.sneeze) { m.play('shake'); c.fx.burst('plume', m.x + m.facing * 110, m.y - 70, 4, 160); yield 0.9; }
+  m.play('stare');
+  yield 1;
 };
 
 /** The goldfish always wins. */
 const fishSplash: Reaction = function* (c) {
-  const { obj, m } = c, fish = obj.part('fish');
+  const { obj, m } = c;
   m.play('bat');
-  obj.act((function* () {
-    yield* over(0.8, (k) => fish.set(Math.sin(k * Math.PI * 4) * 40, 0, 0, Math.cos(k * Math.PI * 4) >= 0 ? 1 : -1, 1));
-    yield* over(0.8, (k) => fish.set(Math.sin(k * Math.PI * 2) * -26, -4 * 190 * k * (1 - k), lerp(-80, 280, k)));
-    yield* over(0.6, (k) => { fish.set(wobble(k, 2) * 30, 0); obj.part('back').set(0, 0, 0, 1 + wobble(k, 3) * 0.04, 1 - wobble(k, 3) * 0.04); });
-    fish.set();
-    obj.part('back').set();
-  })());
+  obj.act(goldfishJumps(obj));
   yield 1.1;
   c.fx.burst('drop', obj.x - 60, obj.y - 200, 12, 520);
   c.hit();
@@ -459,7 +495,7 @@ const helloIsaac: Reaction = function* (c) {
 
 export const reactions = {
   rustle, climb, birdTease, yarnRoll, pictureTilt, boing, feathers, tunnel, lampToggle, vaseFall, cuckoo, jumpMiss, pouffeBounce, pushTo,
-  tvFish, boxSit, booksDomino, cupboardStuck, cupboardOpen, fishSplash, nap, helloIsaac,
+  tvFish, boxSit, booksDomino, cupboardStuck, tooDeep, fishSplash, nap, helloIsaac,
 } satisfies Record<string, Reaction>;
 
 export type ReactionName = keyof typeof reactions;

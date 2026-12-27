@@ -47,6 +47,36 @@ export const isaacAnimations = {
       p.handN = 'relaxed'; p.armN1 = (12 + up * 10) * DEG; p.armN2 = (4 + up * 12) * DEG;
     },
   },
+  bend: {
+    // cupboards and switches that are low down
+    duration: 2.6, loop: true,
+    sample(t, p) {
+      const d = pulse(t, 0, 0.5, 2.1, 2.5), tug = pulse(t, 0.6, 0.75, 0.8, 1) * d;
+      p.hipY = d * 96; p.hipX = d * -44; p.torso = d * 42 * DEG; p.headRot = d * -26 * DEG;
+      p.footNX = d * -30; p.footNR = d * 22 * DEG; p.footNY = d * -8; p.footFX = d * 26;
+      p.handF = d > 0.4 ? 'open' : 'relaxed'; p.armF1 = (-5 - d * 45 + tug * 16) * DEG; p.armF2 = (-13 - d * 40 + tug * 10) * DEG;
+      p.handN = d > 0.4 ? 'relaxed' : 'pocket'; p.armN1 = (16 - d * 34) * DEG; p.armN2 = (-44 + d * 6) * DEG;
+      p.lookX = 5; p.lookY = d * 5; p.brow = d * -3;
+    },
+  },
+  carry: {
+    // something held in front of him in both hands
+    duration: 2, loop: true,
+    sample(t, p) {
+      const b = Math.sin((t / 2) * Math.PI * 2);
+      p.handF = p.handN = 'open'; p.armF1 = (-24 + b) * DEG; p.armF2 = (-92 + b * 2) * DEG; p.armN1 = (-14 + b) * DEG; p.armN2 = (-94 + b * 2) * DEG;
+      p.torso = -3 * DEG; p.headRot = 9 * DEG; p.lookX = 5; p.lookY = 5; p.brow = -5; p.footNX = -8; p.footFX = 12;
+    },
+  },
+  cheer: {
+    // cool, but pleased
+    duration: 1.5, loop: true,
+    sample(t, p) {
+      const pump = pulse(t, 0.05, 0.25, 0.3, 0.5) + pulse(t, 0.55, 0.75, 0.8, 1), up = pulse(t, 0, 0.2, 1.2, 1.45);
+      p.mouth = 'grin'; p.eyes = up > 0.6 ? 'happy' : 'open'; p.brow = -5; p.headRot = (3 + pump * 5) * DEG; p.torso = pump * -3 * DEG;
+      p.armF1 = (-5 - up * 62 - pump * 26) * DEG; p.armF2 = (-13 - up * 128 - pump * 24) * DEG; p.hipY = pump * -5; p.footNX = -6; p.footFX = 10;
+    },
+  },
   shrug: {
     duration: 2.4, loop: true,
     sample(t, p) {

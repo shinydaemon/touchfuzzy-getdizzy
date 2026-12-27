@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { artInfo, artKeys, loadArt, PAD } from '../art/artLoader';
+import { Annabelle } from '../characters/Annabelle';
 import { Isaac } from '../characters/Isaac';
 import { Matilda } from '../characters/Matilda';
 import { ScriptRunner, clamp, ease, lerp, over, random, wobble, type Script, type ScriptHandle } from '../core/script';
@@ -12,16 +13,25 @@ import type { ReactionContext } from '../reactions/context';
 import { LAYER, RoomObject, pivotImage } from '../rooms/RoomObject';
 import type { Args, RoomData, StandData } from '../rooms/types';
 import { Effects } from './Effects';
+import { Friends } from './Friends';
+import type { HelperId } from './Helper';
+import { Hoover } from './Hoover';
 import type { HudScene } from './HudScene';
 import { Puzzles, type Hidden } from './Puzzles';
 
 const HEIGHT = 1200;
 const SIT_AFTER = 5;
+/** Seconds of play before the hoover first comes, and between visits. */
+const HOOVER_FIRST = 75, HOOVER_GAP = 80;
+const isHelper = (id: string): id is HelperId => id === 'isaac' || id === 'annabelle';
 
 /** Runs any room from its data file. */
 export class RoomScene extends Phaser.Scene {
   matilda!: Matilda;
   isaac!: Isaac;
+  annabelle!: Annabelle;
+  friends!: Friends;
+  hoover!: Hoover;
   mover!: Mover;
   puzzles!: Puzzles;
   readonly objects = new Map<string, RoomObject>();
@@ -32,7 +42,7 @@ export class RoomScene extends Phaser.Scene {
   /** Tests set this and step time themselves. */
   manual = false;
 
-  private fx!: Effects;
+  fx!: Effects;
   private hud!: HudScene;
   private surfaces: Surface[] = [];
   /** What Matilda is doing. Only ever one thing, and a new tap replaces it. */
@@ -41,6 +51,11 @@ export class RoomScene extends Phaser.Scene {
   private pending: (() => Script) | null = null;
   /** The object she is on her way to, until its reaction has happened. */
   private aim: string | null = null;
+  /** She is in the middle of a reaction, so the hoover should wait its turn. */
+  private reacting = false;
+  private hooverIn = HOOVER_FIRST;
+  /** Seconds until she can be startled again. */
+  private brave = 0;
   /** Things that run regardless of taps: toys flying about, the ending. */
   private readonly stage = new ScriptRunner();
   private readonly peeks = new Map<Hidden, { img: Phaser.GameObjects.Image; turn: number }>();
@@ -60,6 +75,9 @@ export class RoomScene extends Phaser.Scene {
     await Promise.all([
       loadArt(textures, artKeys('matilda'), 1.5 * sharp, 6),
       loadArt(textures, artKeys('isaac'), 1.4 * sharp, 5),
+      loadArt(textures, artKeys('annabelle'), 1.4 * sharp, 5),
+      loadArt(textures, artKeys('hoover'), 1.5, 5),
+      loadArt(textures, artKeys('ui'), 1),
       loadArt(textures, artKeys(room.id), 1.5),
       loadArt(textures, artKeys('toys'), 2, 5),
       loadArt(textures, artKeys('fx'), 1.5),
@@ -77,9 +95,12 @@ export class RoomScene extends Phaser.Scene {
     });
     this.fx = new Effects(this);
     this.isaac = new Isaac(this);
-    this.isaac.setPosition(room.isaac[0], room.isaac[1]);
     this.isaac.root.setDepth(LAYER.isaac);
+    this.annabelle = new Annabelle(this);
+    this.annabelle.root.setDepth(LAYER.annabelle);
     this.matilda = new Matilda(this);
+    this.friends = new Friends(this, this.isaac, this.annabelle, room.isaac, room.annabelle, room.width);
+    this.hoover = new Hoover(this, this.fx, room.width);
     this.night = this.add.rectangle(0, 0, room.width, HEIGHT, 0x3b3a78).setOrigin(0).setDepth(LAYER.night).setAlpha(0);
     this.cover = this.add.rectangle(-2000, -500, room.width + 4000, HEIGHT + 1000, 0xfdeacb).setOrigin(0).setDepth(200);
     this.scene.launch('hud');
@@ -116,7 +137,11 @@ export class RoomScene extends Phaser.Scene {
     m.root.setRotation(0).setVisible(true).setDepth(LAYER.matilda);
     m.setFacing(1);
     m.play('idle');
-    this.isaac.play('idle');
+    this.friends.reset();
+    this.hoover.reset();
+    this.hooverIn = HOOVER_FIRST;
+    this.reacting = false;
+    this.brave = 0;
     this.hud.reset(this.puzzles.hidden.map((h) => h.toy));
     this.hud.setVisible(true);
     this.camX = this.camGoal();
@@ -129,15 +154,19 @@ export class RoomScene extends Phaser.Scene {
     return s;
   }
 
-  private object = (id: string): RoomObject => {
+  get floor(): Surface { return this.surfaces[0]; }
+  get bed(): RoomObject { return this.object(this.room.bed); }
+  /** How much of the room can be seen. */
+  view() { const half = this.scale.width / this.zoom() / 2; return { left: this.camX - half, right: this.camX + half }; }
+
+  object = (id: string): RoomObject => {
     const o = this.objects.get(id);
     if (!o) throw new Error(`Room "${this.room.id}" has no object "${id}"`);
     return o;
   };
 
   targets() {
-    const { x, y } = this.isaac;
-    return [...[...this.objects.values()].map((o) => o.tapArea), { id: 'isaac', left: x - 120, top: y - 780, width: 240, height: 780 }];
+    return [...[...this.objects.values()].map((o) => o.tapArea), ...this.friends.targets(), ...(this.hoover.here ? [this.hoover.tapArea] : [])];
   }
 
   // ---- what the player asks for ----------------------------------------------
@@ -145,13 +174,32 @@ export class RoomScene extends Phaser.Scene {
   request(intent: Intent, x: number, y: number) {
     if (!this.ready) return;
     this.fx.touch(x, y);
+    if (this.fx.popBubble(x, y, 70)) return;
+    this.friends.tapped();
     if (this.phase === 'asleep') return this.playAgain();
     if (intent.kind === 'use') {
-      if (intent.object !== 'isaac') this.object(intent.object).nudge();
+      const id = intent.object;
+      if (this.phase !== 'play') { this.objects.get(id)?.nudge(); return; }
+      if (id === 'annabelle' && this.reacting && this.friends.inGame) return;
+      if (isHelper(id)) this.friends.ask(id);
+      else if (id === 'hoover') {
+        if (!this.hoover.here) return;
+        this.hoover.bump();
+        if (this.hoover.state !== 'off') { this.friends.switchOff(this.hoover); return; }
+      } else {
+        const obj = this.object(id);
+        obj.nudge();
+        if (this.friends.onIt(id)) return;
+        if (this.friends.tryHelp(obj) === 'helping') {
+          this.aim = null;
+          this.pending = () => this.friends.watch(obj);
+          return;
+        }
+      }
       // Tapping the same thing again and again must not keep starting her over.
-      if (this.phase === 'play' && this.aim !== intent.object) {
-        this.aim = intent.object;
-        this.pending = () => this.use(intent.object);
+      if (this.aim !== id) {
+        this.aim = id;
+        this.pending = () => this.use(id);
       }
       return;
     }
@@ -165,22 +213,15 @@ export class RoomScene extends Phaser.Scene {
 
   private *use(id: string): Script {
     const { mover, matilda: m } = this;
-    if (id === 'isaac') {
-      const side = mover.x < this.isaac.x ? -1 : 1;
-      yield* mover.travel(this.isaac.x + side * 230, this.surfaces[0]);
-      mover.face(this.isaac.x);
-      this.isaac.setFacing(side as 1 | -1);
-      this.isaac.play('wave');
-      this.stage.run((function* (isaac: Isaac): Script { yield 2.4; isaac.play('idle'); isaac.setFacing(1); })(this.isaac));
-      yield* reactions.helloIsaac(this.context(this.object(this.room.bed), {}, () => { this.aim = null; }));
-      return;
-    }
+    if (isHelper(id)) return yield* this.friends.visit(id);
+    if (id === 'hoover') return yield* this.pokeHoover();
     const obj = this.object(id);
     const next = this.puzzles.next(id), soon = this.puzzles.tooSoon(id);
     const stand: StandData = next?.step.stand ?? obj.data.stand;
     const name = (next ? next.step.reaction : soon?.place.tooSoon) ?? obj.data.reaction;
     if (mover.inside !== id) yield* mover.travel(obj.x + stand.dx, this.surface(stand.surface ?? this.surfaces[0].id));
     yield () => !obj.busy;
+    this.reacting = true;
     if (stand.face) m.setFacing(stand.face); else mover.face(obj.x);
     let hit = false, found = false;
     const c = this.context(obj, next?.step.args ?? obj.data.args ?? {}, () => {
@@ -191,10 +232,81 @@ export class RoomScene extends Phaser.Scene {
     });
     yield* reactions[name](c);
     c.hit();
+    if (obj.data.needs) this.friends.think(obj.data.needs);
     if (found && !mover.inside) { m.play('cheer'); yield 1.3; }
   }
 
-  private context(obj: RoomObject, args: Args, hit: () => void): ReactionContext {
+  /** Is this what she is on her way to? */
+  headingFor(id: string) { return this.aim === id; }
+  arrived() { this.aim = null; this.reacting = true; }
+
+  // ---- the hoover ----------------------------------------------------------------
+
+  /** Asleep, is it? One brave paw. */
+  private *pokeHoover(): Script {
+    const { mover, matilda: m, hoover } = this, side = mover.x < hoover.x ? -1 : 1;
+    yield* mover.travel(hoover.x + side * 290, this.floor);
+    mover.face(hoover.x);
+    this.arrived();
+    m.play('stare');
+    yield 0.8;
+    m.play('swat');
+    yield 0.26;
+    hoover.bump();
+    yield 0.3;
+    m.play('puff');
+    yield 0.9;
+    m.play('stare');
+    yield 1;
+  }
+
+  /** Fur up, and away to somewhere high. Then back to whatever she was doing. */
+  private *scamper(goal: string | null): Script {
+    const { mover, matilda: m, hoover } = this;
+    mover.face(hoover.x);
+    m.play('puff');
+    yield 0.6;
+    const cost = (s: Surface) => { const x = onto(s, mover.x); return Math.abs(x - mover.x) + (Math.sign(x - mover.x) === Math.sign(hoover.x - mover.x) ? 500 : 0); };
+    const safe = this.surfaces.slice(1).reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    try {
+      mover.hurry = true;
+      yield* mover.travel(onto(safe, mover.x), safe);
+    } finally { mover.hurry = false; }
+    mover.face(hoover.x);
+    m.play('puff');
+    yield 0.8;
+    m.play('stare');
+    let t = 0;
+    while (t < 5 && hoover.state === 'rolling' && Math.abs(hoover.x - mover.x) < 620) { m.watch = { x: hoover.x, y: 980 }; t += yield; }
+    m.watch = null;
+    if (goal && this.aim === goal) this.pending = () => this.use(goal);
+  }
+
+  private housework(dt: number) {
+    const { hoover, mover } = this;
+    this.brave -= dt;
+    if (!hoover.here && this.phase === 'play') {
+      this.hooverIn -= dt;
+      const free = !this.puzzles.halfway && !this.friends.asked && !this.friends.isaacH.busy && !this.friends.annabelleH.busy && !this.reacting;
+      // If she never finishes a puzzle it comes in the end anyway.
+      if (this.hooverIn < 0 && (free || this.hooverIn < -40) && !this.friends.asked) {
+        hoover.enter(this.view(), this.rand);
+        this.hooverIn = HOOVER_GAP * (0.8 + this.rand() * 0.5);
+      }
+    }
+    const gap = (mover.x - hoover.x) * hoover.dir;
+    const onFloor = mover.surface === this.floor && !mover.airborne;
+    hoover.hold = this.reacting && this.order !== null && onFloor && gap > 0 && gap < 430;
+    if (hoover.state === 'rolling' && this.phase === 'play' && onFloor && !this.reacting && !this.pending && this.brave < 0 && Math.abs(gap) < 280) {
+      this.brave = 7;
+      hoover.startle();
+      const goal = this.aim;
+      this.pending = () => this.scamper(goal);
+    }
+    hoover.update(dt, this.view());
+  }
+
+  context(obj: RoomObject, args: Args, hit: () => void): ReactionContext {
     return { obj, args, hit, m: this.matilda, mover: this.mover, isaac: this.isaac, fx: this.fx, object: this.object };
   }
 
@@ -208,8 +320,16 @@ export class RoomScene extends Phaser.Scene {
       this.peeks.set(h, { img, turn });
       this.fx.burst('star', img.x, img.y, 4, 160);
     }
-    if (what === 'found') this.stage.run(this.release(h, obj));
+    if (what === 'found') this.found(h, obj);
     return what === 'found';
+  }
+
+  /** Someone got the toy out for her. */
+  helped(h: Hidden) { this.puzzles.solve(h); this.found(h, this.object(h.place.object)); }
+
+  private found(h: Hidden, obj: RoomObject) {
+    this.stage.run(this.release(h, obj));
+    this.friends.toyFound();
   }
 
   /** Out it pops, she admires it, and up it goes to the top of the screen. */
@@ -239,6 +359,8 @@ export class RoomScene extends Phaser.Scene {
 
   private *bedtime(): Script {
     const { mover, matilda: m } = this, bed = this.object(this.room.bed);
+    this.hoover.leave();
+    this.friends.goodnight(bed.x);
     yield* mover.settle();
     m.play('cheer');
     yield 1.3;
@@ -271,7 +393,7 @@ export class RoomScene extends Phaser.Scene {
   /** Her finds bob about over the bed while she sleeps. */
   private *toyDance(bed: RoomObject): Script {
     const left = this.camGoal() - Math.min(this.scale.width / this.cameras.main.zoom / 2, 960);
-    const moon = this.add.image(Math.max(left + 260, bed.x - 700), 230, 'fx/moon').setDepth(LAYER.spotlight - 1).setScale(0);
+    const moon = this.add.image(Math.max(left + 220, bed.x - 960), 230, 'fx/moon').setDepth(LAYER.spotlight - 1).setScale(0);
     const toys = this.puzzles.hidden.map((h, i) => {
       const img = this.add.image(0, 0, `toys/${h.toy}`).setDepth(LAYER.effects).setScale(0);
       return { img, unit: 1 / artInfo(`toys/${h.toy}`).res, a: ((i - 2) * 34 * Math.PI) / 180 };
@@ -305,9 +427,10 @@ export class RoomScene extends Phaser.Scene {
       const make = this.pending;
       this.pending = null;
       this.orders.cancel(this.order);
+      this.reacting = false;
       this.matilda.watch = null;
       this.idle = 0;
-      this.order = this.orders.run(make(), () => { this.order = null; });
+      this.order = this.orders.run(make(), () => { this.order = null; this.reacting = false; });
     }
     this.orders.update(dt);
     this.stage.update(dt);
@@ -316,7 +439,8 @@ export class RoomScene extends Phaser.Scene {
     else if ((this.idle += dt) > SIT_AFTER && this.mover.surface && this.matilda.playing !== 'sit') this.matilda.play('sit');
     else if (this.idle > 0.2 && this.idle < SIT_AFTER && this.mover.surface && this.matilda.playing !== 'idle') this.matilda.play('idle');
     this.matilda.update(dt);
-    this.isaac.update(dt);
+    this.friends.update(dt);
+    this.housework(dt);
     this.fx.update(dt);
     for (const { img, turn } of this.peeks.values()) img.setAngle(turn + Math.max(0, Math.sin(this.clock * 2)) * Math.sin(this.clock * 22) * 8);
     this.camera(dt);
