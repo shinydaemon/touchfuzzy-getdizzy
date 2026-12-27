@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { CharacterScene, type View } from './CharacterScene';
 import type { MatildaAnimationName } from '../characters/matildaPoses';
+import type { AnnabelleAnimationName } from '../characters/annabellePoses';
 import type { IsaacAnimationName } from '../characters/isaacPoses';
 
 const stage = document.querySelector<HTMLElement>('#stage')!;
@@ -30,6 +31,7 @@ const group = (id: string, pick: (value: string) => void) => {
   });
 };
 group('matilda', (v) => scene.playMatilda(v as MatildaAnimationName));
+group('annabelle', (v) => scene.playAnnabelle(v as AnnabelleAnimationName));
 group('isaac', (v) => scene.playIsaac(v as IsaacAnimationName));
 group('view', (v) => scene.show(v as View));
 scene.onReady = () => stage.classList.add('ready');

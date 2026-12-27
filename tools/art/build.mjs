@@ -3,8 +3,9 @@
 import { matilda } from './matilda.mjs';
 import { isaac } from './isaac.mjs';
 import { living_room } from './living_room.mjs';
+import { annabelle } from './annabelle.mjs';
 import { extras } from './extras.mjs';
-const sets = { matilda, isaac, extras, living_room };
+const sets = { matilda, isaac, annabelle, extras, living_room };
 const want = process.argv.slice(2);
 for (const name of want.length ? want : Object.keys(sets)) {
   if (!sets[name]) throw new Error(`Unknown art set "${name}". Choose from: ${Object.keys(sets).join(', ')}`);

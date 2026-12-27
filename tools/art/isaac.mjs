@@ -29,7 +29,7 @@ export function isaac() {
     stroke('M56 88C58 68 66 52 80 42M98 78C106 64 108 52 106 40M132 66C134 54 132 46 128 38', 5, C.hairL, 0.9),
     v('h', '#fbdf90', C.hair));
   save('isaac/eye', 40, 44, `<ellipse cx="20" cy="22" rx="13" ry="16" fill="#fffdf7"/><path d="M5 18Q18 0 35 17" fill="none" ${out(4.5, C.skinL)}/>`);
-  save('isaac/pupil', 30, 34, `<circle cx="15" cy="17" r="9.5" fill="#5b93b8"/><circle cx="15" cy="17" r="5.4" fill="#26303c"/><circle cx="18.5" cy="12.5" r="3.4" fill="#fff"/>`);
+  save('isaac/pupil', 30, 34, `<circle cx="15" cy="17" r="9.5" fill="#8a5a34"/><circle cx="15" cy="17" r="5.4" fill="#2e1d14"/><circle cx="18.5" cy="12.5" r="3.4" fill="#fff"/>`);
   save('isaac/eye_closed', 40, 44, stroke('M6 23Q20 34 34 23', 4.5, C.skinL));
   save('isaac/eye_happy', 40, 44, stroke('M6 28Q20 12 34 28', 4.5, C.skinL));
   save('isaac/brow', 50, 22, stroke('M8 14Q24 4 42 10', 6.5, C.hairLine));

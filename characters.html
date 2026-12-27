@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Matilda's Big Adventure characters</title>
-<meta name="claude:search" content="Character test page for a tap-to-explore storybook game. Shows a fluffy black cat called Matilda and a blond teenage helper called Isaac in a warm cartoon room, with buttons that play each animation, such as walk, hop, bat, puffed up and sleep. Also a sprite viewer or animation preview.">
+<meta name="claude:search" content="Character test page for a tap-to-explore storybook game. Shows a fluffy black cat called Matilda, a small girl called Annabelle in a daisy dress and a blond teenage helper called Isaac in a warm cartoon room, with buttons that play each animation, such as walk, hop, wave, blow bubbles and sleep. Also a sprite viewer or animation preview.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:light;--ink:#4a2f28;--wall:#fdeacb;--floor:#e9b27b;--teal:#2f6f69;--coral:#ef8f7c}
@@ -15,7 +15,7 @@ body{margin:0;display:flex;flex-direction:column;background:var(--floor);color:v
 #stage p{position:absolute;inset:0;margin:auto;height:1.4em;text-align:center}
 #stage.ready p{display:none}
 main{padding:12px max(16px,3vw) 16px;display:grid;gap:10px;width:100%;max-width:1240px;margin:0 auto}
-section{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:10px}
+section{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:10px}
 h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 h2{margin:0;font-size:19px;line-height:1.1}
 div[role=group]{display:flex;flex-wrap:wrap;gap:8px}
@@ -32,10 +32,12 @@ button:active{transform:translateY(2px)}
 <h1>Matilda's Big Adventure characters</h1>
 <section><h2 id="m">Matilda</h2><div role="group" aria-labelledby="m" id="matilda">
 <button value="idle" aria-pressed="true">Idle</button><button value="sit">Sit</button><button value="walk">Walk</button><button value="hop">Hop</button><button value="bat">Bat</button><button value="puff">Puffed up</button><button value="sleep">Sleep</button></div></section>
+<section><h2 id="a">Annabelle</h2><div role="group" aria-labelledby="a" id="annabelle">
+<button value="idle" aria-pressed="true">Idle</button><button value="walk">Walk</button><button value="wave">Wave</button><button value="cheer">Cheer</button><button value="feather">Feather</button><button value="bubbles">Bubbles</button><button value="crouch">Reach low</button><button value="giggle">Giggle</button></div></section>
 <section><h2 id="i">Isaac</h2><div role="group" aria-labelledby="i" id="isaac">
 <button value="idle" aria-pressed="true">Idle</button><button value="walk">Walk</button><button value="wave">Wave</button><button value="point">Point</button><button value="reach">Reach up</button><button value="shrug">Shrug</button></div></section>
 <section><h2 id="v">View</h2><div role="group" aria-labelledby="v" id="view">
-<button value="both" aria-pressed="true">Both</button><button value="matilda">Matilda close up</button><button value="isaac">Isaac close up</button></div></section>
+<button value="both" aria-pressed="true">Everyone</button><button value="matilda">Matilda close up</button><button value="annabelle">Annabelle close up</button><button value="isaac">Isaac close up</button></div></section>
 </main>
 <script type="module" src="/src/test/characters.ts"></script>
 </body>

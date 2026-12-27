@@ -9,7 +9,7 @@ A tap-to-explore storybook game for one six-year-old. Phaser, TypeScript and Vit
 - `src/reactions/index.ts` is the library of reactions a room can use.
 - `src/input/` turns taps into intents ("go here", "use this"). `src/player/` moves Matilda. Neither knows about the other.
 - `src/game/` runs a room (`RoomScene`), tracks the toys (`Puzzles`) and draws the row of toys (`HudScene`).
-- `src/characters/` holds Matilda and Isaac. `*Poses.ts` files are the animations, `Matilda.ts` and `Isaac.ts` assemble the parts.
+- `src/characters/` holds Matilda, Isaac and Annabelle. `*Poses.ts` files are the animations. `Matilda.ts` assembles the cat. `Isaac.ts` and `Annabelle.ts` are measurements and parts for the shared `Person.ts`.
 - `src/core/script.ts` runs the little step-by-step sequences that everything above is written in.
 - `tools/art/` holds the scripts that drew the SVGs. `npm run art living_room` redraws only that set. It overwrites hand edits in that set.
 
@@ -28,9 +28,9 @@ With `npm run dev` running and Playwright installed:
 
 ## Stages
 
-1. Character designs: approved
+1. Character designs: Matilda and Isaac approved, Annabelle ready for review
 2. Living room with simple scenery: ready for review
-3. Isaac's help, hints and the hoover. The cupboard puzzle has a stand-in until then: look for "STAGE 2 STAND-IN" in `livingRoom.ts`.
+3. Isaac's help and hints, Annabelle as playmate and second helper, and the hoover. The cupboard puzzle has a stand-in until then: look for "STAGE 2 STAND-IN" in `livingRoom.ts`.
 4. Finished living room art, sound, home screen, saving
 5. Kitchen and garden
 6. Signed APK
