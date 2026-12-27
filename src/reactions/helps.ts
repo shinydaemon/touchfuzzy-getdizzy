@@ -36,12 +36,14 @@ const fetchDown: Help = function* (c) {
   const held = () => ({ x: who.handAt.x + who.facing * 46, y: who.handAt.y + 34 });
   who.play('reach');
   yield 0.75;
+  obj.sound('scrape', { volume: 0.6 });
   obj.overlap(true);
   try {
     yield* over(0.2, (k) => { const h = held(); obj.moveTo(lerp(x, h.x, k), lerp(y, h.y, k)); });
     who.play('carry');
     yield* over(0.7, () => { const h = held(); obj.moveTo(h.x, h.y); });
     c.hit();
+    obj.sound('hat');
     if (!c.toy) { c.m.wear('living_room/hat'); c.fx.burst('star', c.m.headTop.x, c.m.headTop.y, 6, 240); }
     yield* over(1.8, (k) => { const h = held(); obj.moveTo(h.x, h.y); lid.set(Math.sin(k * Math.PI) * -40, -Math.sin(Math.min(1, k * 1.3) * Math.PI) * 130, Math.sin(k * Math.PI) * -34); });
     lid.set();
@@ -53,6 +55,7 @@ const fetchDown: Help = function* (c) {
     lid.set();
   }
   obj.nudge();
+  obj.sound('box', { volume: 0.7 });
   yield 0.3;
   if (!c.toy) { yield 3; c.m.wear(null); }
 };
@@ -71,13 +74,16 @@ const straighten: Help = function* (c) {
   c.who.play('reach');
   yield 0.5;
   c.hit();
+  c.obj.sound('creak');
   c.obj.act(over(1, (k) => frame.set(0, 0, from * (1 - k)), ease.inOut));
   yield 1.6;
   c.who.play('idle');
   yield 0.7;
   c.obj.state = from > 0 ? -11 : 11;
+  c.obj.sound('creak', { rate: 0.85 });
   c.obj.act(over(1.2, (k) => frame.set(0, 0, lerp(0, c.obj.state, Math.min(1, k * 2.5)) + wobble(k, 3) * 16)));
   yield 0.6;
+  c.obj.sound('isaac_shrug');
   c.who.play('shrug');
   yield 1.6;
 };
@@ -99,6 +105,7 @@ const reachIn: Help = function* (c) {
   c.hit();
   yield 0.9;
   c.who.play('giggle');
+  c.obj.sound('annabelle_giggle');
   yield 1.3;
 };
 
@@ -109,6 +116,7 @@ const feedFish: Help = function* (c) {
   c.hit();
   c.obj.act(goldfishJumps(c.obj));
   yield 0.6;
+  c.obj.sound('heart');
   c.fx.burst('heart', c.obj.x, c.obj.y - 190, 5, 220);
   yield 1.2;
 };
@@ -120,6 +128,7 @@ const rollYarn: Help = function* (c) {
   c.obj.act(yarnRolls(c.obj, 420));
   yield 1;
   c.who.play('giggle');
+  c.obj.sound('annabelle_giggle');
   yield 1.2;
 };
 
@@ -142,9 +151,10 @@ export const plays: Play[] = [
       const { m, mover, annabelle: a, fx } = c;
       const stare = (s: number) => over(s, () => { m.watch = a.lureAt; });
       m.play('idle');
+      mover.say('chatter');
       yield* stare(0.9);
       for (const h of [70, 120, 170]) {
-        yield* mover.leap(h, () => fx.burst('plume', a.lureAt.x, a.lureAt.y, 2, 170));
+        yield* mover.leap(h, () => { mover.say('swat'); fx.burst('plume', a.lureAt.x, a.lureAt.y, 2, 170); });
         m.play('stare');
         yield* stare(0.55);
       }
@@ -172,9 +182,10 @@ export const plays: Play[] = [
   {
     away: 270, pose: 'offer',
     *matilda(c) {
-      const { m, fx } = c;
+      const { m, mover, fx } = c;
       m.play('sit');
-      for (let i = 0; i < 3; i++) { yield 0.7; fx.burst('heart', m.headTop.x, m.headTop.y, 3, 200); }
+      mover.say('meow_ask');
+      for (let i = 0; i < 3; i++) { yield 0.7; if (i % 2 === 0) mover.say('trill'); mover.say('heart', { volume: 0.6, rate: 1 + i * 0.12 }); fx.burst('heart', m.headTop.x, m.headTop.y, 3, 200); }
       m.play('cheer');
       yield 1.4;
     },

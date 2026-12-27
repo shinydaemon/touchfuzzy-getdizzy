@@ -10,10 +10,14 @@ await Promise.all(seeds.map(async (seed) => {
   const p = await b.newPage({ viewport: { width: 320, height: 200 } });
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.stack.slice(0, 300)));
-  await p.goto('http://localhost:5173/?seed=' + seed);
+  await p.goto('http://localhost:5173/?room=living_room&seed=' + seed);
   await p.waitForSelector('#stage.ready', { timeout: 50000 });
   const report = await p.evaluate(([seed, part]) => {
     room.manual = true;
+    // In these tests, finishing a room starts it again, and every start is a fresh one.
+    room.leave = () => room.begin();
+    const set = room.begin.bind(room); room.begin = () => { save.finish('living_room'); set(); };
+    let heard = []; sound.onPlay = (n) => heard.push(n);
     let s = seed; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const run = (sec) => { for (let i = 0; i < sec * 60; i++) room.step(1 / 60); };
     const problems = [], times = {};
@@ -47,11 +51,13 @@ await Promise.all(seeds.map(async (seed) => {
     // 1. every object, twice
     for (const id of [...ids, ...ids]) {
       if (room.phase !== 'play') { finishRoom(); room.request({ kind: 'goTo', x: 0, y: 0 }, 0, 0); run(2); }
+      heard = [];
       use(id); let t = 0;
       room.step(1 / 60);
       while ((room.order || room.pending) && t < 40) { room.step(1 / 60); t += 1 / 60; }
       if (t >= 40) problems.push(id + ' never finished');
       times[id] = Math.round(t * 10) / 10;
+      if (heard.filter((n) => !['tap', 'hop', 'land', 'swat'].includes(n)).length < 1) problems.push(id + ' made no sound of its own');
       sane('after ' + id);
     }
     // 2. three rooms from start to finish, following the puzzles

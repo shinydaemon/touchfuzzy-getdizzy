@@ -1,3 +1,4 @@
+import type { Tune } from '../audio/sound';
 import type { HelperId } from '../game/Helper';
 import type { ReactionName } from '../reactions';
 import type { HelpName } from '../reactions/helps';
@@ -81,6 +82,10 @@ export interface RoomData {
   id: string;
   width: number;
   wallTile: { art: string; width: number };
+  /** Which tune plays: a file in src/assets/sound/music. */
+  tune: Tune;
+  /** Soft shadows on the floor under furniture: middle x, y, and width. */
+  shadows: (readonly [number, number, number])[];
   decor: { art: string; at: XY; pivot: XY }[];
   start: { x: number; surface: string };
   /** Where Isaac and Annabelle wait. */

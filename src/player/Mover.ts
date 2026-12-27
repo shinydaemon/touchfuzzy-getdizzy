@@ -1,3 +1,4 @@
+import { sound, type PlayOptions } from '../audio/sound';
 import type { Matilda } from '../characters/Matilda';
 import { HOP, RUN_SPEED, WALK_SPEED } from '../characters/matildaPoses';
 import { clamp, lerp, over, type Script } from '../core/script';
@@ -24,6 +25,9 @@ export class Mover {
 
   get x() { return this.matilda.x; }
   get y() { return this.matilda.y; }
+
+  /** A noise from Matilda herself. */
+  say(name: string, options?: PlayOptions) { sound.play(name, { x: this.x, ...options }); }
 
   face(x: number) { if (Math.abs(x - this.x) > 6) this.matilda.setFacing(x > this.x ? 1 : -1); }
 
@@ -83,6 +87,7 @@ export class Mover {
       m.play('hop');
       m.timeScale = 1.6;
       yield HOP.crouch / 1.6;
+      this.say('hop');
       this.airborne = true;
       this.surface = null;
       const air = 0.36 + Math.hypot(x - x0, y - y0) / 1900;
@@ -98,6 +103,7 @@ export class Mover {
       this.surface = onto;
       m.shadowOn = onto !== null;
       if (onto) {
+        this.say('land');
         m.timeScale = 1.7;
         yield HOP.land / 1.7;
       }
@@ -115,12 +121,14 @@ export class Mover {
     let done = false;
     try {
       m.play('swat');
+      this.say('hop', { rate: 1.1 });
       m.shadowOn = false;
       yield* over(0.36 + height / 900, (k) => {
         m.setPosition(this.x, y0 - 4 * height * k * (1 - k));
         if (k >= 0.5 && !done) { done = true; top(); }
       });
       m.setPosition(this.x, y0);
+      this.say('land', { volume: 0.7 });
     } finally {
       this.airborne = false;
       m.shadowOn = true;

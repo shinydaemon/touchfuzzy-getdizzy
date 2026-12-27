@@ -1,11 +1,12 @@
 {
   "name": "matildas-big-adventure",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "art": "node tools/art/build.mjs",
+    "sound": "node tools/sound/build.mjs",
     "typecheck": "tsc --noEmit",
     "build:characters": "tsc --noEmit && vite build --config vite.characters.config.ts",
     "build": "tsc --noEmit && vite build",
@@ -15,6 +16,8 @@
     "phaser": "^4.3.0"
   },
   "devDependencies": {
+    "@fontsource/baloo-2": "^4.5.12",
+    "opentype.js": "^2.0.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4"

@@ -1,3 +1,4 @@
+import { sound } from '../audio/sound';
 import { ScriptRunner, clamp, type Script } from '../core/script';
 import type { XY } from '../rooms/types';
 
@@ -29,6 +30,8 @@ export class Helper {
 
   get x() { return this.body.x; }
   get busy() { return this.runner.busy; }
+  /** Friendly noises instead of words: say('hello') plays isaac_hello or annabelle_hello. */
+  say(what: 'hello' | 'yes' | 'shrug' | 'hint' | 'giggle' | 'yay' | 'ok') { sound.play(`${this.id}_${what}`, { x: this.x }); }
   worksOn(object: string) { return this.job === object || this.queued?.job === object; }
 
   reset() {

@@ -8,8 +8,9 @@ const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 960, height: 600 } });
 p.on('console', (m) => m.type() === 'error' && console.log('page:', m.text()));
 p.on('pageerror', (e) => console.log('pageerror:', e.message));
-await p.goto('http://localhost:5173/?seed=' + seed);
+await p.goto('http://localhost:5173/?room=living_room&seed=' + seed);
 await p.waitForSelector('#stage.ready', { timeout: 40000 });
+await p.waitForFunction(() => !hud.moving);
 await p.evaluate(() => { room.manual = true; for (let i = 0; i < 60; i++) room.step(1 / 60); });
 const shots = [];
 const snap = async (label) => {
@@ -54,7 +55,7 @@ for (const job of jobs) {
     t = at;
     await snap(`${id} +${at}s`);
   }
-  await p.evaluate(() => { for (let i = 0; i < 400; i++) room.step(1 / 60); });
+  if (id !== 'bedtime') await p.evaluate(() => { for (let i = 0; i < 400; i++) room.step(1 / 60); });
 }
 await p.setViewportSize({ width: 1800, height: 900 });
 await p.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font:14px sans-serif">${shots.map(([n, d]) => `<figure style="margin:0"><img width="100%" src="data:image/jpeg;base64,${d}"><figcaption>${n}</figcaption></figure>`).join('')}`);

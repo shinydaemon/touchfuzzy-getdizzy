@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { sound } from '../audio/sound';
 import { ScriptRunner, over, wobble, clamp } from '../core/script';
 import { LAYER, pivotImage } from '../rooms/RoomObject';
 import type { Effects } from './Effects';
@@ -53,10 +54,13 @@ export class Hoover {
   }
 
   /** Oh! A cat! */
-  startle() { this.startled = 1.1; this.bump(); }
+  startle() { this.startled = 1.1; this.oh(); }
+  /** Tapped, or surprised. */
+  oh() { sound.play('hoover_oh', { x: this.x }); this.bump(); }
   wait() { if (this.state === 'rolling') { this.state = 'waiting'; this.timer = WAIT_FOR; } this.bump(); }
   switchOff() {
     this.state = 'off';
+    sound.play('hoover_off', { x: this.x });
     this.timer = OFF_FOR;
     this.bump();
   }
@@ -64,6 +68,13 @@ export class Hoover {
   leave() { this.hurry = true; this.hold = false; if (this.here) this.state = 'rolling'; }
 
   bump() { this.tricks.clear(); this.tricks.run(over(0.5, (k) => { this.squeeze = wobble(k, 2) * 0.12; })); }
+
+  /** How loud its motor is from here, 0 to 1. */
+  loudness(view: { left: number; right: number }) {
+    if (!this.here || this.state === 'off') return 0;
+    const beyond = Math.max(view.left - this.x, this.x - view.right, 0);
+    return clamp(1 - beyond / 500, 0, 1) * (this.state === 'waiting' || this.startled > 0 ? 0.45 : 0.9);
+  }
 
   update(dt: number, view: { left: number; right: number }) {
     if (!this.here) return;
@@ -84,7 +95,7 @@ export class Hoover {
       const before = this.timer;
       this.timer -= dt;
       if (Math.floor(before / 1.7) !== Math.floor(this.timer / 1.7)) this.fx.float('zed', this.x + this.dir * 50, FLOOR - 200);
-      if (this.timer < 0) { this.state = 'rolling'; this.bump(); }
+      if (this.timer < 0) { this.state = 'rolling'; sound.play('hoover_on', { x: this.x }); this.bump(); }
     }
     const on = this.state !== 'off', p = this.parts, hum = on ? 1 : 0;
     this.root.setPosition(this.x, FLOOR).setScale(this.dir, 1);

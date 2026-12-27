@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { sound } from '../audio/sound';
 import { artInfo } from '../art/artLoader';
 import { LAYER } from '../rooms/RoomObject';
 
@@ -61,7 +62,7 @@ export class Effects {
   update(dt: number) {
     this.bubbles = this.bubbles.filter((b) => {
       b.age += dt;
-      if (b.age >= b.life) { this.burst('drop', b.img.x, b.img.y, 4, 170); b.img.destroy(); return false; }
+      if (b.age >= b.life) { sound.play('bubble_pop', { x: b.img.x, rate: 0.9 + Math.random() * 0.4 }); this.burst('drop', b.img.x, b.img.y, 4, 170); b.img.destroy(); return false; }
       b.vx *= Math.exp(-dt * 0.9);
       b.img.x += b.vx * dt;
       b.img.y += (b.vy + Math.sin(b.age * 2.4 + b.size * 9) * 34) * dt;

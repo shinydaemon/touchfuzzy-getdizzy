@@ -6,7 +6,14 @@ export const livingRoom: RoomData = {
   id: 'living_room',
   width: 5680,
   wallTile: { art: a('wall_tile'), width: 1040 },
+  tune: 'living_room',
+  shadows: [[230, 962, 300], [1810, 952, 900], [2290, 956, 230], [2530, 950, 460], [4070, 950, 620], [4465, 1012, 380], [4815, 954, 520], [5130, 950, 300], [5410, 1048, 600]],
   decor: [
+    { art: a('mirror'), at: [230, 130], pivot: [95, 0] },
+    { art: a('bunting'), at: [2330, 60], pivot: [380, 0] },
+    { art: a('shelf'), at: [3800, 310], pivot: [210, 178] },
+    { art: a('paw_picture'), at: [5130, 170], pivot: [95, 0] },
+    { art: a('bunting'), at: [5400, 70], pivot: [380, 0] },
     { art: a('rug'), at: [1810, 1030], pivot: [650, 106] },
     { art: a('rug'), at: [4040, 1030], pivot: [650, 106] },
     { art: a('sofa'), at: [1810, 955], pivot: [420, 398] },
@@ -14,9 +21,10 @@ export const livingRoom: RoomData = {
     { art: a('tv_cabinet'), at: [4070, 955], pivot: [270, 214] },
     { art: a('bookcase'), at: [4815, 955], pivot: [220, 562] },
     { art: a('fish_stand'), at: [5130, 955], pivot: [130, 240] },
+    { art: a('sunbeam'), at: [800, 110], pivot: [380, 0] },
   ],
   start: { x: 1660, surface: 'floor' },
-  isaac: [2880, 985],
+  isaac: [2810, 985],
   annabelle: [1290, 992],
   bed: 'bed',
   surfaces: [
@@ -118,6 +126,16 @@ export const livingRoom: RoomData = {
       ],
     },
     {
+      id: 'portrait', at: [3120, 110], layer: 'wall', reaction: 'portraitPose', stand: { dx: -190, face: 1 }, tap: [-200, 0, 400, 330],
+      parts: [
+        { name: 'back', art: a('portrait_back'), at: [0, 0], pivot: [200, 0] },
+        { name: 'isaac', art: a('portrait_isaac'), at: [-84, 304], pivot: [75, 198] },
+        { name: 'annabelle', art: a('portrait_annabelle'), at: [88, 304], pivot: [75, 198] },
+        { name: 'matilda', art: a('portrait_matilda'), at: [0, 306], pivot: [75, 172] },
+        { name: 'frame', art: a('portrait_front'), at: [0, 0], pivot: [200, 0] },
+      ],
+    },
+    {
       id: 'clock', at: [3465, 330], layer: 'wall', reaction: 'cuckoo', args: { leap: 300, look: 'pouffe' }, stand: { dx: -30, face: 1 }, tap: [-125, -160, 250, 440],
       help: { isaac: { does: 'knockClock', dx: -150 } },
       parts: [
@@ -129,7 +147,9 @@ export const livingRoom: RoomData = {
     },
     {
       id: 'pouffe', at: [3695, 1010], layer: 'things', reaction: 'pouffeBounce', stand: { dx: 0, surface: 'pouffe' }, tap: [-130, -160, 260, 190],
-      parts: [{ name: 'pouffe', art: a('pouffe'), at: [0, 0], pivot: [130, 150] }],
+      parts: [
+        { name: 'pouffe', art: a('pouffe'), at: [0, 0], pivot: [130, 150] },
+      ],
     },
     {
       id: 'tv', at: [4070, 756], layer: 'furniture', reaction: 'tvFish', stand: { dx: -200, face: 1 }, tap: [-210, -300, 420, 300],

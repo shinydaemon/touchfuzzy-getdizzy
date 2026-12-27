@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
-import { artInfo, artKeys, loadArt, PAD } from '../art/artLoader';
+import { artInfo, artKeys, loadArt, PAD, sharpness } from '../art/artLoader';
+import { sound } from '../audio/sound';
 import { Annabelle } from '../characters/Annabelle';
 import { Isaac } from '../characters/Isaac';
 import { Matilda } from '../characters/Matilda';
+import { save } from '../core/save';
 import { ScriptRunner, clamp, ease, lerp, over, random, wobble, type Script, type ScriptHandle } from '../core/script';
 import type { Intent } from '../input/intents';
 import { TapInput } from '../input/TapInput';
@@ -36,8 +38,9 @@ export class RoomScene extends Phaser.Scene {
   puzzles!: Puzzles;
   readonly objects = new Map<string, RoomObject>();
   ready = false;
-  onReady: () => void = () => {};
-  /** 'play', then 'ending' while she goes to bed, then 'asleep' until the next tap. */
+  /** Called when she is asleep and the screen is tapped: time to go home. */
+  leave: () => void = () => {};
+  /** 'play', then 'ending' while she goes to bed, then 'asleep' until the next tap, which goes home. */
   phase: 'play' | 'ending' | 'asleep' = 'play';
   /** Tests set this and step time themselves. */
   manual = false;
@@ -61,17 +64,19 @@ export class RoomScene extends Phaser.Scene {
   private readonly peeks = new Map<Hidden, { img: Phaser.GameObjects.Image; turn: number }>();
   private endingArt: Phaser.GameObjects.GameObject[] = [];
   private night!: Phaser.GameObjects.Rectangle;
-  private cover!: Phaser.GameObjects.Rectangle;
   private camX = 0;
   private clock = 0;
   private idle = 0;
-  private landed = 0;
+  /** Toys that have reached the row at the top. */
+  private readonly landed = new Set<number>();
 
-  constructor(private readonly room: RoomData, private readonly rand: () => number = random(Date.now())) { super('room'); }
+  constructor(private readonly room: RoomData, private readonly rand: () => number = random(Date.now())) { super(room.id); }
+
+  get tune() { return this.phase === 'play' ? this.room.tune : 'bedtime'; }
 
   async create() {
     const { textures, room } = this;
-    const sharp = clamp(Math.max(this.scale.height, window.screen.height * (window.devicePixelRatio || 1)) / HEIGHT, 1, 1.6);
+    const sharp = sharpness(this.scale.height);
     await Promise.all([
       loadArt(textures, artKeys('matilda'), 1.5 * sharp, 6),
       loadArt(textures, artKeys('isaac'), 1.4 * sharp, 5),
@@ -87,6 +92,7 @@ export class RoomScene extends Phaser.Scene {
     }
     // More wall above, for windows taller than the room.
     this.add.rectangle(0, 2, room.width, 1600, 0xfdeacb).setOrigin(0, 1);
+    for (const [x, y, width] of room.shadows) this.add.image(x, y, 'living_room/shadow').setDepth(14).setScale(width / 400 / artInfo('living_room/shadow').res);
     room.decor.forEach((d, i) => pivotImage(this, d.art, d.pivot).setPosition(d.at[0], d.at[1]).setDepth(15 + i * 0.1));
     room.objects.forEach((data, i) => this.objects.set(data.id, new RoomObject(this, data, i)));
     this.surfaces = room.surfaces.map((s) => {
@@ -102,19 +108,19 @@ export class RoomScene extends Phaser.Scene {
     this.friends = new Friends(this, this.isaac, this.annabelle, room.isaac, room.annabelle, room.width);
     this.hoover = new Hoover(this, this.fx, room.width);
     this.night = this.add.rectangle(0, 0, room.width, HEIGHT, 0x3b3a78).setOrigin(0).setDepth(LAYER.night).setAlpha(0);
-    this.cover = this.add.rectangle(-2000, -500, room.width + 4000, HEIGHT + 1000, 0xfdeacb).setOrigin(0).setDepth(200);
-    this.scene.launch('hud');
     this.hud = this.scene.get('hud') as HudScene;
     new TapInput(this, () => this.targets(), (intent, x, y) => this.request(intent, x, y));
-    // The other scene is only ready on the next tick.
-    this.time.delayedCall(0, () => {
-      this.begin();
-      this.ready = true;
-      this.onReady();
-    });
+    this.begin();
+    this.ready = true;
   }
 
-  /** Set the room up fresh, with the toys somewhere new. */
+  /** She has come in from the home screen. A finished room starts afresh, otherwise all is as she left it. */
+  arrive() {
+    if (this.phase !== 'play') this.begin();
+    else this.hud.reset(this.puzzles.hidden.map((h) => h.toy), this.landed);
+  }
+
+  /** Set the room up: as it was saved, or fresh with the toys somewhere new. */
   private begin() {
     this.orders.clear();
     this.stage.clear();
@@ -126,8 +132,9 @@ export class RoomScene extends Phaser.Scene {
     this.endingArt = [];
     this.night.setAlpha(0);
     this.phase = 'play';
-    this.landed = 0;
-    this.puzzles = new Puzzles(this.room, this.rand);
+    this.puzzles = new Puzzles(this.room, this.rand, save.progress(this.room.id));
+    this.landed.clear();
+    this.puzzles.hidden.forEach((h, i) => { if (h.found) this.landed.add(i); });
     const start = this.surface(this.room.start.surface);
     this.mover = new Mover(this.matilda, () => this.surfaces, start, this.room.start.x);
     const m = this.matilda;
@@ -142,10 +149,8 @@ export class RoomScene extends Phaser.Scene {
     this.hooverIn = HOOVER_FIRST;
     this.reacting = false;
     this.brave = 0;
-    this.hud.reset(this.puzzles.hidden.map((h) => h.toy));
-    this.hud.setVisible(true);
+    this.hud.reset(this.puzzles.hidden.map((h) => h.toy), this.landed);
     this.camX = this.camGoal();
-    this.stage.run(over(0.6, (k) => this.cover.setAlpha(1 - k)));
   }
 
   private surface(id: string): Surface {
@@ -174,9 +179,10 @@ export class RoomScene extends Phaser.Scene {
   request(intent: Intent, x: number, y: number) {
     if (!this.ready) return;
     this.fx.touch(x, y);
+    sound.play('tap', { x });
     if (this.fx.popBubble(x, y, 70)) return;
     this.friends.tapped();
-    if (this.phase === 'asleep') return this.playAgain();
+    if (this.phase === 'asleep') return this.leave();
     if (intent.kind === 'use') {
       const id = intent.object;
       if (this.phase !== 'play') { this.objects.get(id)?.nudge(); return; }
@@ -184,7 +190,7 @@ export class RoomScene extends Phaser.Scene {
       if (isHelper(id)) this.friends.ask(id);
       else if (id === 'hoover') {
         if (!this.hoover.here) return;
-        this.hoover.bump();
+        if (this.hoover.state === 'off') this.hoover.bump(); else this.hoover.oh();
         if (this.hoover.state !== 'off') { this.friends.switchOff(this.hoover); return; }
       } else {
         const obj = this.object(id);
@@ -233,7 +239,7 @@ export class RoomScene extends Phaser.Scene {
     yield* reactions[name](c);
     c.hit();
     if (obj.data.needs) this.friends.think(obj.data.needs);
-    if (found && !mover.inside) { m.play('cheer'); yield 1.3; }
+    if (found && !mover.inside) { mover.say('trill'); m.play('cheer'); yield 1.3; }
   }
 
   /** Is this what she is on her way to? */
@@ -251,9 +257,11 @@ export class RoomScene extends Phaser.Scene {
     m.play('stare');
     yield 0.8;
     m.play('swat');
+    mover.say('swat');
     yield 0.26;
     hoover.bump();
     yield 0.3;
+    mover.say('puff');
     m.play('puff');
     yield 0.9;
     m.play('stare');
@@ -264,6 +272,7 @@ export class RoomScene extends Phaser.Scene {
   private *scamper(goal: string | null): Script {
     const { mover, matilda: m, hoover } = this;
     mover.face(hoover.x);
+    mover.say('puff');
     m.play('puff');
     yield 0.6;
     const cost = (s: Surface) => { const x = onto(s, mover.x); return Math.abs(x - mover.x) + (Math.sign(x - mover.x) === Math.sign(hoover.x - mover.x) ? 500 : 0); };
@@ -328,6 +337,8 @@ export class RoomScene extends Phaser.Scene {
   helped(h: Hidden) { this.puzzles.solve(h); this.found(h, this.object(h.place.object)); }
 
   private found(h: Hidden, obj: RoomObject) {
+    save.keep(this.room.id, this.puzzles.progress, h.toy);
+    obj.sound('toy_found');
     this.stage.run(this.release(h, obj));
     this.friends.toyFound();
   }
@@ -352,7 +363,9 @@ export class RoomScene extends Phaser.Scene {
     }, ease.in);
     toy.destroy();
     this.hud.fill(i);
-    if (++this.landed === this.puzzles.hidden.length) { this.phase = 'ending'; this.pending = () => this.bedtime(); }
+    sound.play('toy_counted');
+    this.landed.add(i);
+    if (this.landed.size === this.puzzles.hidden.length) { this.phase = 'ending'; save.finish(this.room.id); this.pending = () => this.bedtime(); }
   }
 
   // ---- the end of the room --------------------------------------------------------
@@ -362,6 +375,7 @@ export class RoomScene extends Phaser.Scene {
     this.hoover.leave();
     this.friends.goodnight(bed.x);
     yield* mover.settle();
+    sound.play('all_found');
     m.play('cheer');
     yield 1.3;
     const glow = this.add.image(bed.x, bed.y - 90, 'living_room/lamp_glow').setDepth(LAYER.furniture - 1).setScale(0);
@@ -377,7 +391,9 @@ export class RoomScene extends Phaser.Scene {
     // Round and round, then down.
     for (const dir of [-1, 1, -1] as const) { m.setFacing(dir); m.play('walk'); yield 0.42; }
     m.play('bat');
+    bed.sound('cloth', { rate: 0.9 });
     yield 0.8;
+    mover.say('trill');
     m.play('sit');
     yield 0.6;
     bed.spotlight(true);
@@ -410,13 +426,6 @@ export class RoomScene extends Phaser.Scene {
     }
   }
 
-  private playAgain() {
-    this.phase = 'ending';
-    this.matilda.play('stare');
-    // Start afresh only once this script has finished, because begin() clears every script.
-    this.stage.run(over(0.5, (k) => this.cover.setAlpha(k)), () => this.begin());
-  }
-
   // ---- every frame --------------------------------------------------------------------
 
   update(_: number, ms: number) { if (this.ready && !this.manual) this.step(Math.min(ms, 50) / 1000); }
@@ -444,6 +453,16 @@ export class RoomScene extends Phaser.Scene {
     this.fx.update(dt);
     for (const { img, turn } of this.peeks.values()) img.setAngle(turn + Math.max(0, Math.sin(this.clock * 2)) * Math.sin(this.clock * 22) * 8);
     this.camera(dt);
+    this.listen();
+  }
+
+  /** Loops that go on for as long as something does. */
+  private listen() {
+    const { left, right } = this.view();
+    sound.listen(this.camX, (right - left) / 2);
+    sound.hold('purr', this.matilda.playing === 'sleep' ? 0.9 : 0);
+    sound.hold('hoover_hum', this.hoover.loudness({ left, right }));
+    sound.setTune(this.tune);
   }
 
   private camGoal(): number {

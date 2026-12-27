@@ -12,11 +12,14 @@ await Promise.all(Object.entries(sizes).map(async ([name, [width, height, device
   p.on('request', (r) => /^https?:/.test(r.url()) && asked.push(r.url()));
   await p.goto('file://' + resolve('dist-web/index.html') + '?seed=3');
   await p.waitForSelector('#stage.ready', { timeout: 50000 });
-  await p.waitForTimeout(1500);
-  await p.touchscreen.tap(width * 0.62, height * 0.6);
-  await p.waitForTimeout(250);
+  await p.waitForSelector('#stage[data-place=home]', { timeout: 50000 });
   await p.screenshot({ path: `${out}/web-${name}-1.png`, scale: 'css' });
-  await p.waitForTimeout(5000);
+  // into the living room, the way a finger would
+  const zoom = Math.min(height / 1200, width / 1920);
+  await p.touchscreen.tap(width / 2 + 100 * zoom, height / 2 + 20 * zoom);
+  await p.waitForSelector('#stage[data-place=living_room]', { timeout: 50000 });
+  await p.touchscreen.tap(width * 0.62, height * 0.6);
+  await p.waitForTimeout(2500);
   await p.screenshot({ path: `${out}/web-${name}-2.png`, scale: 'css' });
   console.log(name, { errors, networkRequests: asked.length });
 }));

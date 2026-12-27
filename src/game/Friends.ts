@@ -1,3 +1,4 @@
+import { sound } from '../audio/sound';
 import type { Annabelle } from '../characters/Annabelle';
 import type { Isaac } from '../characters/Isaac';
 import type { Script } from '../core/script';
@@ -66,6 +67,7 @@ export class Friends {
     if (this.asked && !again) this.dismiss();
     this.asked = id;
     this.listening = this.twinkle = 0;
+    h.say('hello');
     if (id === 'isaac') {
       if (!again) h.order(null, () => this.listen(h, 'wave', 1.3));
       this.bubbles.isaac.show('ui/tap', LISTEN_FOR);
@@ -91,6 +93,7 @@ export class Friends {
   private *listen(h: Helper, hello: string, seconds: number): Script {
     h.face(this.room.mover.x);
     h.body.play(hello);
+    if (hello === 'giggle') h.say('giggle');
     yield seconds;
     const keep = h.id === 'isaac' ? 330 : 480;
     for (;;) {
@@ -115,11 +118,12 @@ export class Friends {
     const h = this.helper(id), help = obj.data.help?.[id];
     if (!help) {
       // Annabelle is happy to go on playing. Isaac shrugs.
-      if (id === 'isaac') { this.dismiss(); h.order(null, function* () { h.face(obj.x); h.body.play('shrug'); yield 1.9; }); }
+      if (id === 'isaac') { this.dismiss(); h.say('shrug'); h.order(null, function* () { h.face(obj.x); h.body.play('shrug'); yield 1.9; }); }
       return 'no';
     }
     this.dismiss();
     this.playing.over = true;
+    h.say(id === 'isaac' ? 'yes' : 'ok');
     h.order(obj.id, () => this.help(h, obj, help));
     return 'helping';
   }
@@ -153,6 +157,7 @@ export class Friends {
     yield () => !this.onIt(obj.id) || this.room.puzzles.foundCount > before;
     m.watch = null;
     m.play(this.room.puzzles.foundCount > before ? 'cheer' : 'stare');
+    mover.say('trill');
     yield 1.3;
   }
 
@@ -189,7 +194,7 @@ export class Friends {
     while ((!along.over || t < 2.5) && t < 16) {
       const dt = yield;
       t += dt;
-      if (pose === 'bubbles' && (puff -= dt) < 0) { puff = ++n % 9 ? 0.14 : 1.74; this.room.fx.blow(a.bubblesAt.x, a.bubblesAt.y, a.facing); }
+      if (pose === 'bubbles' && (puff -= dt) < 0) { if (n % 9 === 0) sound.play('bubble_blow', { x: a.x }); puff = ++n % 9 ? 0.14 : 1.74; this.room.fx.blow(a.bubblesAt.x, a.bubblesAt.y, a.facing); }
     }
     along.over = true;
     if (this.asked === 'annabelle') this.bubbles.annabelle.show('ui/tap', LISTEN_FOR);
@@ -200,6 +205,7 @@ export class Friends {
 
   switchOff(hoover: Hoover) {
     if (this.isaacH.worksOn('hoover')) return;
+    this.isaacH.say('yes');
     if (this.asked === 'isaac') this.dismiss();
     hoover.wait();
     this.isaacH.order('hoover', () => this.press(this.isaacH, hoover));
@@ -222,7 +228,7 @@ export class Friends {
 
   // ---- hints ----------------------------------------------------------------------------
 
-  toyFound() { this.stuck = 0; this.both.forEach((h) => h.cheer()); }
+  toyFound() { this.stuck = 0; this.annabelleH.say('yay'); this.both.forEach((h) => h.cheer()); }
 
   /** Isaac strolls into view, points the way, and shows what he means in a bubble. */
   private *hint(): Script {
@@ -235,6 +241,7 @@ export class Friends {
     h.face(obj.x);
     this.bubbles.isaac.show(clue.step.helper ? `ui/${clue.step.helper}` : `toys/${clue.hidden.toy}`, 4.4);
     h.body.play('point');
+    h.say('hint');
     for (let i = 0; i < 3; i++) { if (room.puzzles.clue(() => 0) && !clue.hidden.found) this.sparkle(obj); yield 1.5; }
   }
 

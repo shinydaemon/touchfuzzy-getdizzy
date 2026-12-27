@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { artInfo, PAD } from '../art/artLoader';
+import { sound, type PlayOptions } from '../audio/sound';
 import { ScriptRunner, over, wobble, type Script } from '../core/script';
 import type { ObjectData } from './types';
 
@@ -60,6 +61,9 @@ export class RoomObject {
     if (!p) throw new Error(`Object "${this.id}" has no part "${name}"`);
     return p;
   }
+
+  /** Make a noise, from where it stands. */
+  sound(name: string, options?: PlayOptions) { sound.play(name, { x: this.x, ...options }); }
 
   get busy() { return this.acts.busy; }
   act(script: Script) { this.acts.run(script); }

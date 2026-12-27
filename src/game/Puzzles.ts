@@ -1,3 +1,4 @@
+import type { RoomProgress } from '../core/save';
 import { shuffled } from '../core/script';
 import type { HidingPlace, RoomData, StepData } from '../rooms/types';
 
@@ -7,7 +8,10 @@ export interface Hidden { place: HidingPlace; toy: string; done: number; found: 
 export class Puzzles {
   readonly hidden: Hidden[];
 
-  constructor(room: RoomData, rand: () => number) {
+  /** saved: carry on from last time. Toys she has stay found, and half-done puzzles start again. */
+  constructor(room: RoomData, rand: () => number, saved: RoomProgress | null = null) {
+    const old = saved && restore(room, saved);
+    if (old) { this.hidden = old; return; }
     const toys = shuffled(room.toys, rand);
     this.hidden = room.hiding.map((group, i) => ({ place: group[Math.floor(rand() * group.length)], toy: toys[i], done: 0, found: false }));
   }
@@ -47,6 +51,22 @@ export class Puzzles {
     return h.place.peek?.after === h.done ? 'peek' : 'more';
   }
 
+  get progress(): RoomProgress { return { places: this.hidden.map((h) => h.place.object), toys: this.hidden.map((h) => h.toy), found: this.hidden.map((h) => h.found) }; }
+
   get foundCount() { return this.hidden.filter((h) => h.found).length; }
   get complete() { return this.hidden.every((h) => h.found); }
+}
+
+/** Null if the room has changed since it was saved, or there is nothing left to do in it. */
+function restore(room: RoomData, saved: RoomProgress): Hidden[] | null {
+  try {
+    if ([...saved.toys].sort().join() !== [...room.toys].sort().join()) return null;
+    const hidden = room.hiding.map((group, i): Hidden => {
+      const place = group.find((g) => g.object === saved.places[i]);
+      if (!place) throw new Error('moved');
+      const found = saved.found[i] === true;
+      return { place, toy: saved.toys[i], done: found ? place.steps.length : 0, found };
+    });
+    return hidden.some((h) => !h.found) ? hidden : null;
+  } catch { return null; }
 }

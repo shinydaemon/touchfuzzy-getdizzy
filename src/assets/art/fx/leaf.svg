@@ -1,3 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="50" height="40" viewBox="0 0 50 40">
-<path d="M6 32Q8 6 44 6Q42 34 6 32Z" fill="#7fbf90" stroke="#3f7257" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<defs><linearGradient id="p7fbf90" x1=".15" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#a0cfa7"/><stop offset=".5" stop-color="#7fbf90"/><stop offset="1" stop-color="#85ab85"/></linearGradient></defs>
+<path d="M6 32Q8 6 44 6Q42 34 6 32Z" fill="url(#p7fbf90)" stroke="#3f7257" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>
