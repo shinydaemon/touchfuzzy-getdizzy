@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-characters/
+android/app/build/
+*.jks
+*.keystore
+keystore.properties
+.DS_Store
